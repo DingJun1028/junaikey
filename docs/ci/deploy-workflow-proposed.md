@@ -1,5 +1,9 @@
 # Deploy MCP Server workflow（提案版，待套用）
 
+> ⚠️ 2026-12-12 更新：PR #64 在 package.json 宣告 `@modelcontextprotocol/sdk` 1.32.2，但 package-lock.json 未同步，現行 main 的 `npm ci` 必定失敗（EUSAGE）。
+> 套用本提案 workflow 前，須先重生並提交 lockfile（見 docs/ci/actions-audit-2026-12-12.md），否則 Install Dependencies 仍會失敗，與 secrets 是否就緒無關。
+
+
 > Muse GitHub App 無 `workflows` 權限，無法直接修改 `.github/workflows/deploy.yml`（403）。
 > 請在 GitHub 網頁編輯器開啟 `.github/workflows/deploy.yml`，以下方內容整份取代後 commit 到 `fix/deploy-workflow` 分支（或 main）。
 > 變更重點：改手動觸發、secrets preflight、移除 TODO debug step、concurrency/permissions/timeout、修 SSH heredoc `${SERVER_PATH}` 未定義、修伺服器 `npm ci --production` 後 vite build 必失敗。
