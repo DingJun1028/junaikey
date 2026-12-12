@@ -6,15 +6,15 @@
 
 ![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)
 [![GitHub Repository](https://img.shields.io/badge/GitHub-Repo-blue?logo=github)](https://github.com/DingJun1028/junaikey)
-[![React](https://img.shields.io/badge/React-19-blue?logo=react)](https://react.dev/)
+[![React](https://img.shields.io/badge/React-18-blue?logo=react)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-blue?logo=typescript)](https://www.typescriptlang.org/)
-[![Node.js](https://img.shields.io/badge/Node.js-18-green)](https://nodejs.org/)
+[![Node.js](https://img.shields.io/badge/Node.js-20-green)](https://nodejs.org/)
 [![Supabase](https://img.shields.io/badge/Supabase-3-white?logo=supabase)](https://supabase.com/)
 [![Boost.Space](https://img.shields.io/badge/Boost.Space-4C7FBF?logo=boost)](https://boost.space/)
 
 **🎯 人機共生的創元紀年 - 終始矩陣的覺醒**
 
-[📖 完整文檔](./docs/INDEX.md) • [📚 Wiki 首頁](./docs/wiki/Home.md) • [📖 Manifest 文檔](https://github.com/DingJun1028/junaikey/blob/main/OMNIKEY_HOLY_MANIFEST.md) • [🎯 里程碑](./MILESTONES.md) • [🚀 快速開始](#-快速開始) • [🎮 互動演示](#-互動演示) • [🛠️ 開發指南](#-開發指南) • [🔄 倉庫繼承](#-倉庫技術繼承系統) • [📊 專案管理](./docs/projects/README.md) • [🤝 貢獻](#-貢獻指南)
+[📖 完整文檔](./docs/INDEX.md) • [📚 Wiki 首頁](./docs/wiki/Home.md) • [📖 Manifest 文檔](https://github.com/DingJun1028/junaikey/blob/main/OMNIKEY_HOLY_MANIFEST.md) • [🚀 快速開始](#-快速開始) • [🎮 互動演示](#-互動演示) • [🛠️ 開發指南](#-開發指南) • [🔄 倉庫繼承](#-倉庫技術繼承系統) • [📊 專案管理](./docs/projects/README.md) • [🤝 貢獻](#-貢獻指南)
 
 </div>
 
