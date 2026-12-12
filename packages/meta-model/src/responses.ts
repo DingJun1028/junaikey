@@ -694,6 +694,7 @@ export function createResponsesClient(clientOptions: ClientOptions = {}): Respon
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
     let buffer = "";
+    try {
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
@@ -711,6 +712,11 @@ export function createResponsesClient(clientOptions: ClientOptions = {}): Respon
         }
         yield event;
       }
+    }
+    } finally {
+      // Consumer break/return must not leave the connection hanging.
+      await reader.cancel().catch(() => undefined);
+      reader.releaseLock();
     }
   }
 
@@ -851,6 +857,12 @@ export function createResponsesClient(clientOptions: ClientOptions = {}): Respon
             );
           }
           const result = await tool.execute(args);
+          if (result === undefined) {
+            throw new Error(
+              `Tool "${call.name}" execute returned undefined; ` +
+                "return a string or JSON-serializable value (use null for no result)",
+            );
+          }
           outputs.push({
             type: "function_call_output",
             call_id: call.call_id,

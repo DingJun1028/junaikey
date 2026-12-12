@@ -297,6 +297,7 @@ export function createMetaModelClient(clientOptions: ClientOptions = {}): MetaMo
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
       let buffer = "";
+      try {
       for (;;) {
         const { done, value } = await reader.read();
         if (done) break;
@@ -314,6 +315,11 @@ export function createMetaModelClient(clientOptions: ClientOptions = {}): MetaMo
           const delta = chunk.choices?.[0]?.delta?.content;
           if (delta) yield delta;
         }
+      }
+      } finally {
+        // Consumer break/return must not leave the connection hanging.
+        await reader.cancel().catch(() => undefined);
+        reader.releaseLock();
       }
     },
   };
@@ -365,8 +371,12 @@ export class Conversation {
   async #trim(): Promise<void> {
     if (this.#history.length <= this.#maxMessages) return;
     const excess = this.#history.length - this.#maxMessages;
-    // Trim whole pairs where possible so tool/user-assistant structure stays valid.
-    const cut = excess % 2 === 0 ? excess : excess + 1;
+    // Trim by tool-call group: an assistant tool_calls message and all its
+    // tool results leave together. Extend the cut past any tool messages
+    // that would otherwise be orphaned at the head of the kept history
+    // (the API rejects tool results without their assistant tool_calls).
+    let cut = excess % 2 === 0 ? excess : excess + 1;
+    while (cut < this.#history.length && this.#history[cut].role === "tool") cut += 1;
     const trimmed = this.#history.splice(0, Math.min(cut, this.#history.length));
     if (this.#summarize && trimmed.length > 0) {
       const summary = await this.#summarize(trimmed);

@@ -448,3 +448,35 @@ test("agentLoop previous-id mode resends instructions/tools/reasoning each turn"
     assert.equal((b.tools as unknown[]).length, 1);
   }
 });
+
+test("agentLoop: execute returning undefined throws explicitly naming the tool", async () => {
+  const client = createResponsesClient({
+    apiKey: "test-key",
+    fetch: async () => jsonResponse(toolCallResponse("resp_1", "call_1", "side_effect", {})),
+  });
+  await assert.rejects(
+    client.agentLoop("做事", {
+      tools: [{ definition: { type: "function", name: "side_effect" }, execute: () => undefined }],
+    }),
+    /Tool "side_effect" execute returned undefined/,
+  );
+});
+
+test("respondStream: consumer break cancels the reader", async () => {
+  let cancelled = false;
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode('data: {"type":"response.created"}\n'));
+    },
+    cancel() { cancelled = true; },
+  });
+  const client = createResponsesClient({
+    apiKey: "test-key",
+    fetch: async () => new Response(stream, { status: 200 }),
+  });
+  for await (const event of client.respondStream("hi")) {
+    assert.equal(event.type, "response.created");
+    break;
+  }
+  assert.equal(cancelled, true);
+});
