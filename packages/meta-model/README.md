@@ -99,7 +99,7 @@ Meta Model API 是 OpenAI 相容端點，在 JunAiKey 架構中定位為**多供
 
 agentic 多步工作走 Responses：推理跨輪延續（stateless encrypted replay）、`previous_response_id` 管理歷史、內建 `web_search` 工具做搜尋 grounding、`text.format` 結構化輸出、`max_output_tokens` 控生成上限。
 
-> ⚠️ **schema 依 OpenAI 相容形狀，待以 Meta Responses 文件驗證**（見下方清單）。已確認事實僅：跨輪推理、`previous_response_id`、`web_search` 工具、`text.format` 屬 Responses、`max_output_tokens` 屬 Responses、base_url 與模型、`reasoning_effort: "none"` 回 400。
+> ✅ **schema 已對照 Meta Responses 文件逐項驗證（2026-12-12）**，見下方核對清單；僅剩文件未提的少數欄位標註待驗證。
 
 ```ts
 import {
@@ -157,25 +157,27 @@ await client.respond("輸出 JSON", {
 | 檔案輸入 | **Responses** | Chat 文件指引改走 Responses |
 | 長生成 | 兩者皆開串流 | 非串流逾時 504，串流豁免 |
 
-### 待驗證清單（拿到 Meta Responses 文件後逐項核對）
+### 文件核對清單（2026-12-12 對照 Meta Responses 文件）
 
-- [ ] 端點路徑 `POST /v1/responses` 與 `object: "response"`
-- [ ] `input` 形狀（字串／item 陣列）、`instructions` 欄位名
-- [ ] `reasoning: { effort }` 形狀（本模組把 `reasoning_effort` 別名映射至此）
-- [ ] `output` item 型別：`message`／`output_text`／`function_call`（`call_id`、`arguments` 為 JSON 字串）
-- [ ] `function_call_output` item 形狀（`call_id`、`output`）
-- [ ] `tools` function 定義形狀、`web_search` 工具型別字串與可選參數
-- [ ] `tool_choice` 值域（`auto`/`none`/`required`/指定 function）
-- [ ] `text.format` json_schema 欄位（`name`／`schema`／`strict`）
-- [ ] 串流事件型別字串（`response.output_text.delta`、`response.completed` 等）與 `[DONE]` 結尾
-- [ ] `usage` 欄位名（`input_tokens`／`output_tokens`／`total_tokens`）
-- [ ] `safety_identifier`／`prompt_cache_key`／`prompt_cache_retention` 在 Responses 是否同名支援
+- [x] 端點路徑 `POST /v1/responses` 與 `object: "response"` — 正確
+- [x] `input` 形狀（字串／typed item 陣列）、`instructions` 欄位名 — 正確；`instructions` 為 developer 級、只作用當次請求，`previous_response_id` 不帶它（agentLoop 每輪重送 instructions/tools/reasoning）
+- [x] `reasoning: { effort }` 形狀 — 正確（另支援 `reasoning.summary` 串流摘要）
+- [x] `output` item 型別 `message`／`output_text`（含 annotations）／`function_call` — 正確；補上 message `phase`（commentary）、reasoning item `summary`/`encrypted_content`
+- [x] `function_call_output` 形狀 — 正確；補守衛：call_id 1–64 字元、無 previous id 時必須與 function_call 配對
+- [x] `tools` function 定義、`web_search` 型別字串 — 正確（web_search 可選參數文件未列，透傳）
+- [x] `tool_choice` 值域 — 文件提及欄位存在；`auto`/`none`/`required`/指定 function 的確切值域文件未逐一列出，維持 OpenAI 形狀（待驗證）
+- [x] `text.format` json_schema（`name`／`schema`／`strict`）— 欄位存在確認；`strict` 細節文件未列（待驗證）
+- [x] 串流事件型別與 `[DONE]` — 正確（created/in_progress/output_item.*/content_part.*/output_text.delta/function_call_arguments.*/reasoning_summary_text.*/completed/failed）；無 reasoning_text 事件
+- [x] `usage` 欄位名 — 正確，補 `input_tokens_details.cached_tokens`、`output_tokens_details.reasoning_tokens`
+- [x] `safety_identifier`／`prompt_cache_retention` 同名支援 — 正確；`prompt_cache_key` 文件僅在 safety 章節提及用途，欄位本身待驗證
+
+新增（文件確認後補齊）：stateless encrypted replay（`stateless: true` → `store:false` + `include:["reasoning.encrypted_content"]`，agentLoop 全歷史重播、保留 phase；include 與 previous_response_id 互斥守衛、reasoning 順序/summary/encrypted 守衛）、`retrieve`／`retrieveStream`（lifecycle 事件、`starting_after`）／`cancel`／`delete`／`inputTokens`、`background`（與 stream 互斥、body 1 MiB 守衛）、`max_output_tokens ≥ 16`、`truncation` 只接受 disabled、include 未知值/logprobs 守衛、`stream_options` 無效守衛、`toReplayItems()` 輔助。
 
 ## 測試
 
 ```bash
-npm test          # node:test + mock fetch，19 項（Chat 10 + Responses 9）
+npm test          # node:test + mock fetch，24 項（Chat 10 + Responses 14）
 npm run typecheck # tsc --noEmit
 ```
 
-覆蓋：基本 chat、key 只進 header、參數守衛、SSE 串流解析、429 退避重試與耗盡、400 映射、回應驗證、多輪修剪與摘要 hook、串流歷史累積；Responses：基本 respond、`previous_response_id` 續輪、web_search／text.format 透傳、Chat 專用參數守衛、串流事件、agentLoop 兩輪工具迴圈／maxSteps 上限／未知工具與壞 JSON、429 與 malformed。不真的呼叫 API。
+覆蓋：基本 chat、key 只進 header、參數守衛、SSE 串流解析、429 退避重試與耗盡、400 映射、回應驗證、多輪修剪與摘要 hook、串流歷史累積；Responses：基本 respond、`previous_response_id` 續輪、web_search／text.format 透傳、Chat 專用參數守衛、串流事件、agentLoop 兩輪工具迴圈／maxSteps 上限／未知工具與壞 JSON、429 與 malformed、stateless replay 與 instructions 重送、include/background/truncation/max_output_tokens 守衛、input 結構守衛、retrieve/cancel/delete/inputTokens。不真的呼叫 API。

@@ -315,3 +315,136 @@ test("429 retry then success; malformed response throws", async () => {
     return true;
   });
 });
+
+test("guards: include/previous, background/stream, max_output_tokens, truncation", async () => {
+  let called = false;
+  const client = createResponsesClient({
+    apiKey: "k",
+    fetch: async () => { called = true; return jsonResponse(messageResponse("resp_1", "x")); },
+  });
+  await assert.rejects(client.respond("hi", { include: ["reasoning.encrypted_content"], previous_response_id: "resp_0" }), UnsupportedParameterError);
+  await assert.rejects(client.respond("hi", { include: ["message.output_text.logprobs"] }), UnsupportedParameterError);
+  await assert.rejects(client.respond("hi", { include: ["bogus.value"] }), UnsupportedParameterError);
+  await assert.rejects(client.respond("hi", { max_output_tokens: 15 }), UnsupportedParameterError);
+  await assert.rejects(client.respond("hi", { truncation: "auto" }), UnsupportedParameterError);
+  await assert.rejects(client.respond("hi", { stream_options: { include_usage: true } }), UnsupportedParameterError);
+  await assert.rejects(async () => { for await (const _ of client.respondStream("hi", { background: true })) { /* unreachable */ } }, UnsupportedParameterError);
+  await assert.rejects(client.respond("x".repeat(1_100_000), { background: true }), /1 MiB/);
+  assert.equal(called, false);
+});
+
+test("stateless: store false + include encrypted; agentLoop replays history", async () => {
+  const bodies: Record<string, unknown>[] = [];
+  const client = createResponsesClient({
+    apiKey: "k",
+    fetch: async (_url, init) => {
+      bodies.push(JSON.parse(String((init as RequestInit).body)));
+      if (bodies.length === 1) {
+        return jsonResponse({
+          id: "resp_1", object: "response", model: "muse-spark-1.3", status: "completed", store: false,
+          output: [
+            { type: "reasoning", id: "rs_1", summary: [], encrypted_content: "ENC" },
+            { type: "message", role: "assistant", phase: "commentary", content: [{ type: "output_text", text: "查一下" }] },
+            { type: "function_call", call_id: "call_1", name: "get_weather", arguments: '{"city":"台北"}' },
+          ],
+        });
+      }
+      return jsonResponse(messageResponse("resp_2", "台北晴"));
+    },
+  });
+  const result = await client.agentLoop("台北天氣？", {
+    stateless: true, instructions: "繁中",
+    tools: [{ definition: { type: "function", name: "get_weather" }, execute: () => "晴" }],
+  });
+  assert.equal(result.outputText, "台北晴");
+  assert.equal(bodies[0].store, false);
+  assert.deepEqual(bodies[0].include, ["reasoning.encrypted_content"]);
+  assert.equal(bodies[1].previous_response_id, undefined);
+  assert.equal(bodies[1].instructions, "繁中"); // resent every turn
+  const replay = bodies[1].input as Record<string, unknown>[];
+  assert.deepEqual(replay.map((i) => i.type ?? i.role), ["user", "reasoning", "message", "function_call", "function_call_output"]);
+  assert.equal(replay[1].encrypted_content, "ENC");
+  assert.equal(replay[2].phase, "commentary");
+});
+
+test("input structure guards: reasoning order/summary, call pairing, phase", async () => {
+  const client = createResponsesClient({
+    apiKey: "k",
+    fetch: async () => jsonResponse(messageResponse("resp_1", "x")),
+  });
+  await assert.rejects(client.respond([
+    { type: "reasoning", summary: [], encrypted_content: "E" },
+    { role: "user", content: "hi" },
+  ]), /followed by/);
+  await assert.rejects(client.respond([
+    { type: "reasoning", encrypted_content: "E" },
+    { role: "assistant", content: [{ type: "output_text", text: "a" }] },
+  ]), /summary/);
+  await assert.rejects(client.respond([
+    { type: "reasoning", id: "rs_1", summary: [] },
+    { role: "assistant", content: [{ type: "output_text", text: "a" }] },
+  ]), /encrypted_content/);
+  await assert.rejects(client.respond([
+    { type: "function_call_output", call_id: "call_x", output: "1" },
+  ]), /must match/);
+  await assert.rejects(client.respond([
+    { type: "function_call", call_id: "c".repeat(65), name: "f", arguments: "{}" },
+    { type: "function_call_output", call_id: "c".repeat(65), output: "1" },
+  ]), /1-64/);
+  await assert.rejects(client.respond([
+    { role: "assistant", content: [{ type: "output_text", text: "查" }] },
+    { type: "function_call", call_id: "call_1", name: "f", arguments: "{}" },
+    { type: "function_call_output", call_id: "call_1", output: "1" },
+  ]), /commentary/);
+});
+
+test("retrieve/cancel/delete/inputTokens/background ack", async () => {
+  const seen: string[] = [];
+  const client = createResponsesClient({
+    apiKey: "k",
+    fetch: async (url, init) => {
+      const u = String(url); const m = (init as RequestInit).method;
+      seen.push(`${m} ${u}`);
+      if (u.endsWith("/input_tokens")) return jsonResponse({ input_tokens: 42 });
+      if (m === "DELETE") return jsonResponse({ id: "resp_1", deleted: true });
+      if (u.includes("stream=true")) {
+        return new Response('data: {"type":"response.created"}\n\ndata: {"type":"response.completed"}\n\ndata: [DONE]\n', { status: 200 });
+      }
+      if (u.endsWith("/cancel")) return jsonResponse({ id: "resp_1", object: "response", model: "muse-spark-1.3", status: "cancelled", output: [] });
+      if (m === "POST") return jsonResponse({ id: "resp_bg", object: "response", model: "muse-spark-1.3", status: "queued", background: true, output: [] });
+      return jsonResponse(messageResponse("resp_1", "好"));
+    },
+  });
+  assert.equal(getOutputText(await client.retrieve("resp_1")), "好");
+  const types: string[] = [];
+  for await (const e of client.retrieveStream("resp_1", { startingAfter: 3 })) types.push(e.type);
+  assert.deepEqual(types, ["response.created", "response.completed"]);
+  assert.equal((await client.cancel("resp_1")).status, "cancelled");
+  assert.deepEqual(await client.delete("resp_1"), { id: "resp_1", deleted: true });
+  assert.deepEqual(await client.inputTokens("hi"), { input_tokens: 42 });
+  assert.equal((await client.respond("long job", { background: true })).status, "queued");
+  assert.ok(seen.some((s) => s.includes("starting_after=3")));
+  assert.ok(seen.some((s) => s.startsWith("DELETE")));
+});
+
+test("agentLoop previous-id mode resends instructions/tools/reasoning each turn", async () => {
+  const bodies: Record<string, unknown>[] = [];
+  const client = createResponsesClient({
+    apiKey: "k",
+    fetch: async (_url, init) => {
+      bodies.push(JSON.parse(String((init as RequestInit).body)));
+      return bodies.length === 1
+        ? jsonResponse(toolCallResponse("resp_1", "call_1", "f", {}))
+        : jsonResponse(messageResponse("resp_2", "done"));
+    },
+  });
+  await client.agentLoop("hi", {
+    instructions: "繁中", reasoning_effort: "low",
+    tools: [{ definition: { type: "function", name: "f" }, execute: () => 1 }],
+  });
+  for (const b of bodies) {
+    assert.equal(b.instructions, "繁中");
+    assert.deepEqual(b.reasoning, { effort: "low" });
+    assert.equal((b.tools as unknown[]).length, 1);
+  }
+});
