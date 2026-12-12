@@ -197,3 +197,43 @@ test("Conversation.sendStream accumulates assistant reply into history", async (
   assert.equal(out, "好");
   assert.deepEqual(convo.messages.at(-1), { role: "assistant", content: "好" });
 });
+
+test("Conversation trim: tool-call group leaves together, no orphan tool messages", async () => {
+  const sent: { role: string }[][] = [];
+  const client = createMetaModelClient({
+    apiKey: "test-key",
+    fetch: async (_url, init) => {
+      sent.push(JSON.parse(String((init as RequestInit).body)).messages);
+      return jsonResponse(okBody);
+    },
+  });
+  const convo = new Conversation(client, { maxMessages: 3 });
+  convo.append({ role: "user", content: "查天氣和新聞" });
+  convo.append({ role: "assistant", content: null, tool_calls: [{ id: "c1" }, { id: "c2" }] });
+  convo.append({ role: "tool", content: "晴", tool_call_id: "c1" });
+  convo.append({ role: "tool", content: "頭條", tool_call_id: "c2" });
+  await convo.send("謝謝");
+  const last = sent.at(-1)!;
+  assert.ok(!last.some((m) => m.role === "tool"), "no orphan tool result kept");
+  assert.equal(last[0].role, "user");
+});
+
+test("chatStream: consumer break cancels the reader", async () => {
+  let cancelled = false;
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode('data: {"choices":[{"delta":{"content":"好"}}]}\n'));
+      // never closes: simulates a long generation the consumer abandons
+    },
+    cancel() { cancelled = true; },
+  });
+  const client = createMetaModelClient({
+    apiKey: "test-key",
+    fetch: async () => new Response(stream, { status: 200 }),
+  });
+  for await (const delta of client.chatStream([{ role: "user", content: "hi" }])) {
+    assert.equal(delta, "好");
+    break;
+  }
+  assert.equal(cancelled, true);
+});
