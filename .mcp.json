@@ -1,1 +1,1 @@
-{"mcpServers":{"chrome-devtools":{"args":["-y","chrome-devtools-mcp@latest","--no-performance-crux","--no-usage-statistics","--isolated"],"command":"npx"}}}
+{"mcpServers":{"chrome-devtools":{"args":["-y","chrome-devtools-mcp@latest","--no-performance-crux","--no-usage-statistics","--isolated"],"command":"npx"},"filesystem":{"args":["-y","@modelcontextprotocol/server-filesystem@2.4.3","--read-only","."],"command":"npx"}}}
