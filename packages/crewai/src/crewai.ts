@@ -411,3 +411,6 @@ function abortError(signal: AbortSignal): unknown {
 
 // Re-export for callers that want raw validation/cleaning.
 export { Value };
+
+// CrewAI 1.15.52 saved flow state: read-only inspection & deterministic compare.
+export * from "./flow-state.ts";
