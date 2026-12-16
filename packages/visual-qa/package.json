@@ -1,0 +1,1 @@
+{"description":"JunAiKey 視覺 QA：chrome-devtools-mcp agent 自截圖逐槽驗收裁切/比例，--no-performance-crux 擋 CrUX","devDependencies":{"typescript":"^5.0.2"},"main":"dist/index.js","name":"@junaikey/visual-qa","private":true,"scripts":{"build":"tsc -p tsconfig.json","test":"tsc -p tsconfig.json && node test/visual-qa.test.mjs"},"type":"module","types":"dist/index.d.ts","version":"0.1.0"}
