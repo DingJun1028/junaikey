@@ -62,7 +62,7 @@ console.log(done.result);
 ## 測試
 
 ```bash
-npm test        # mock fetch，14 測試
+npm test        # mock fetch + flow-state，22 測試
 npm run typecheck
 npm run live-verify            # 需真 env，只讀 GET /inputs
 node scripts/live-verify.mjs --kickoff   # 另跑 kickoff + status 一次
@@ -79,3 +79,28 @@ node scripts/live-verify.mjs --kickoff   # 另跑 kickoff + status 一次
 5. org token 與 user token 的權限差異實測。
 
 live-verify 跑過後，依實際回應收緊 schema 並更新本節。
+
+## Saved flow state 唯讀檢視與比較（CrewAI 1.15.52）
+
+官方 changelog（2026-12-16 查證）：`crewai flow states` 列出已保存
+flow 狀態、單一狀態唯讀檢視、persisted states 確定性比較——不必重跑
+workflow。本模組 `src/flow-state.ts` 提供對應驗收/除錯工具，**唯讀、
+不 kickoff、不改輸入**：
+
+```ts
+import {
+  crewaiFlowStatesCommand, listSavedFlowStates,
+  inspectSavedFlowState, compareSavedFlowStates,
+} from "@junaikey/crewai";
+
+crewaiFlowStatesCommand();            // ["crewai","flow","states"]
+const states = listSavedFlowStates(payload);   // 確定性排序、deep-frozen
+const one = inspectSavedFlowState(payload, "state-id"); // 唯讀檢視
+const cmp = compareSavedFlowStates(before, after);
+// cmp: { equal, beforeHash, afterHash, changes:[{path,kind,before?,after?}] }
+// sorted-key canonical JSON + SHA-256，同輸入必同報告
+```
+
+接受 array / `{states:[...]}` / `{flows:[...]}` 與
+`state_id`/`flow_id`/`saved_at` 別名。未實跑真 CrewAI flow 驗證 payload
+形狀（需真 crew），形狀不符明確 throw `FlowStateError`，不猜測。
