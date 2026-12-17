@@ -34,31 +34,31 @@
 # 請將 "your_..." 替換成你自己的金鑰或數值
 
 # --- 核心基礎設施 (Supabase) ---
-SUPABASE_URL=https://adsngsbgdrtvgyfjozuk.supabase.co
-SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFkc25nc2JnZHJ0dmd5ZmpvenVrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDg2NzE3MDMsImV4cCI6MjA2NDI0NzcwM30.6_gtclPe78pxz9OoZCHzBX-5qKTN8ggNE3CiJAdikMs
-SUPABASE_SERVICE_ROLE_KEY=pvL6uNwXQnVPVkrefaYyUfTFRPW_sY-2Hk4oiJ5aekU
+SUPABASE_URL=https://your-project.supabase.co
+SUPABASE_ANON_KEY=<set-in-env-only>
+SUPABASE_SERVICE_ROLE_KEY=<set-in-env-only>
 # --- Supabase DB 連接（若需直接用資料庫層接入） ---
-SUPABASE_DB_HOST=db.adsngsbgdrtvgyfjozuk.supabase.co
+SUPABASE_DB_HOST=db.your-project.supabase.co
 SUPABASE_DB_PORT=5432
 SUPABASE_DB_NAME=postgres
 SUPABASE_DB_USER=postgres
-SUPABASE_DB_PASSWORD=A127178099S1421680s
+SUPABASE_DB_PASSWORD=<set-in-env-only>
 # --- 主要 AI 服務 (OpenAI & Straico) ---
-OPENAI_API_KEY=sk-your_openai_api_key_here
-STRAICO_API_KEY=kD-your_straico_api_key_here
+OPENAI_API_KEY=<set-in-env-only>
+STRAICO_API_KEY=<set-in-env-only>
 STRAICO_BASE_URL=https://api.straico.com/v0/
 
 # --- 筆記、資料庫與知識管理 ---
-NOTION_API_KEY=secret_your_notion_integration_token_here
-AITABLE_API_KEY=usk_your_aitable_api_key_here
-CAPACITIES_API_KEY=jR8fwACIt0sj1CJ0WVHvcUZxS6WyRLmPzRrKvye143y9i6iIgZ
+NOTION_API_KEY=<set-in-env-only>
+AITABLE_API_KEY=<set-in-env-only>
+CAPACITIES_API_KEY=<set-in-env-only>
 CAPACITIES_USER_ID=6psPaTwAVtmF3tqTFHGI
-MYMEMOAI_API_KEY=your_mymemoai_api_key_here
+MYMEMOAI_API_KEY=<set-in-env-only>
 
 # --- 自動化與開發工具 ---
-BOOST_API_KEY=your_boost_space_api_key_here
-GITHUB_TOKEN=ghp_your_personal_access_token_here
-TASKADE_API_KEY=your_taskade_api_key_here
+BOOST_API_KEY=<set-in-env-only>
+GITHUB_TOKEN=<set-in-env-only>
+TASKADE_API_KEY=<set-in-env-only>
 
 # --- 其他雲端服務 (Google Cloud) ---
 # 此為檔案路徑，指向你的 service account JSON 金鑰檔
@@ -190,7 +190,7 @@ await applescript(`display notification "您今天在 Notion 中有 ${taskCount}
 | **OpenAI** | LLM、AI | `https://api.openai.com/v1/` | `/chat/completions` | Bearer Token | 也支援 `/completions`, `/embeddings`, `/audio/...` |
 | **Notion** | 筆記/資料庫 | `https://api.notion.com/v1/` | `/databases/{id}/query` | Bearer Token | 亦有 `/pages` (CRUD 頁面), `/blocks`, `/search` |
 | **AITable.ai** | AI 資料庫 | `https://api.aitable.ai/v1/` | `/datasheets/{id}/records` | Bearer Token | 各 datasheet（表格）有獨立 id |
-| **Supabase** | BaaS | `https://adsngsbgdrtvgyfjozuk.supabase.co/rest/v1/` | `/{table_name}` 例：`/profiles` | anon/service_role | RESTful 路徑直接對應資料表名 |
+| **Supabase** | BaaS | `https://your-project.supabase.co/rest/v1/` | `/{table_name}` 例：`/profiles` | anon/service_role | RESTful 路徑直接對應資料表名 |
 | **Straico AI** | LLM 聚合 | `https://api.straico.com/v0/` | `/completions` | Bearer Token | 依模型設定不同 prompt，路徑設計與 OpenAI 類似 |
 | **GitHub** | 代碼管理 | `https://api.github.com` | `/repos/{owner}/{repo}/issues` | Personal Token | 還有 `/pulls`, `/releases`,... |
 | **Google Cloud** | 雲端服務 | 各服務皆不同 | 例：`/v1/images:annotate` (Vision) | OAuth/token | 如 NLP 用 `/v1/documents:analyzeEntities` 等 |
