@@ -3,7 +3,8 @@
  * 符合四大宇宙公理的系統類型
  */
 
-export type CardType = 'EVENT' | 'PROBLEM' | 'SOLUTION' | 'ARTIFACT' | 'UNIT' | 'PLANESWALKER';
+// 正典：JunAiKey（2026-12-11 裁決，取代舊 Planeswalker 字面值；舊序列化值需遷移）
+export type CardType = 'EVENT' | 'PROBLEM' | 'SOLUTION' | 'ARTIFACT' | 'UNIT' | 'JUNAIKEY';
 export type ElementColor = '🔵' | '🔴' | '🟢' | '⚪' | '⚫' | '💫' | '🟡' | '🩶' | '🌪';
 export type Rarity = 'COMMON' | 'UNCOMMON' | 'RARE' | 'MYTHIC' | 'LEGENDARY';
 export type BalanceDimension = 'PERFORMANCE' | 'SECURITY' | 'MAINTAINABILITY';

@@ -9,7 +9,8 @@ import { useState, useEffect, useReducer, useRef } from 'react';
 import * as d3 from 'd3';
 
 // === 類型定義：符合四大宇宙公理 ===
-type CardType = 'EVENT' | 'PROBLEM' | 'SOLUTION' | 'ARTIFACT' | 'UNIT' | 'PLANESWALKER';
+// 正典：JunAiKey（2026-12-11 裁決，取代舊 Planeswalker 字面值；舊序列化值需遷移）
+type CardType = 'EVENT' | 'PROBLEM' | 'SOLUTION' | 'ARTIFACT' | 'UNIT' | 'JUNAIKEY';
 type ElementColor = '🔵' | '🔴' | '🟢' | '⚪' | '⚫' | '💫' | '🟡' | '🩶' | '🌪';
 type Rarity = 'COMMON' | 'UNCOMMON' | 'RARE' | 'MYTHIC' | 'LEGENDARY';
 type BalanceDimension = 'PERFORMANCE' | 'SECURITY' | 'MAINTAINABILITY';

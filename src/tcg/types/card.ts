@@ -11,7 +11,9 @@ export enum CardType {
   ARTIFACT = 'artifact',  // 神器卡
   ENCHANTMENT = 'enchantment', // 附魔卡
   LAND = 'land',          // 地牌卡
-  PLANESWALKER = 'planeswalker', // 平面行者卡
+  JUNAIKEY = 'junaikey', // JunAiKey 卡（正典，2026-12-11 裁決）
+  /** @deprecated 正典為 JUNAIKEY；保留相容 alias，舊序列化值 'planeswalker' 需遷移為 'junaikey' */
+  PLANESWALKER = 'junaikey',
   INSTANT = 'instant',    // 瞬間卡
   SORCERY = 'sorcery',    // 巫術卡
   EQUIPMENT = 'equipment', // 裝備卡
@@ -331,15 +333,20 @@ export interface ArtifactCard extends OmniKeyCard {
   activeEffects: CardEffect[];
 }
 
-// 平面行者卡
-export interface PlaneswalkerCard extends OmniKeyCard {
-  type: CardType.PLANESWALKER;
+// JunAiKey 卡
+export interface JunAiKeyCard extends OmniKeyCard {
+  type: CardType.JUNAIKEY;
   loyalty: number;
   startingLoyalty: number;
   abilities: CardAbility[];
   ultimateAbility: CardAbility;
-  planeswalkerType: string;
+  junAiKeyType: string;
+  /** @deprecated 正典欄位為 junAiKeyType；保留選填相容舊資料 */
+  planeswalkerType?: string;
 }
+
+/** @deprecated 正典為 JunAiKeyCard；保留相容 alias */
+export type PlaneswalkerCard = JunAiKeyCard;
 
 // 代幣卡
 export interface TokenCard extends OmniKeyCard {
