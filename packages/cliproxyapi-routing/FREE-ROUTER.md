@@ -36,3 +36,15 @@
 - A5 預算告警（16:44 核准）：50%/80%/100% 三段告警，併入晨間簡報一行（每日 08:00 Asia/Taipei）；僅次數與比例，不含內容/金鑰。
 - 驗證：free_router selftest PASS（21 checks，含 A1–A5）；正式計數未污染。不得計費與 429 硬停護環不放寬。
 - A6（console 核對後放寬至每模型 100、合計 200/日）未執行，待 DingJun 親自確認 console Limits 後逐項核准。
+
+## A6 與子任務免費 API 模式（2026-12-19 晚～12-20 核准套用）
+
+- A6 console 核對（2026-12-19 21:27）：Groq 兩模型各 10 RPM / 100 RPD / 8K TPM / 200K TPD 確認；保守合計 100 次/日（120b 70 + qwen 30）維持，不放寬。
+- 免費定義裁決（2026-12-19）：免費狀態或額度內免費算免費，但須加強防護層——候選先設護欄（次/分、次/日、token/日），額度未知 fail-closed 不呼叫；90% 硬停留 10% 邊際，50/80/90% 三段告警，呼叫前預留計數（失敗不退，防重試燒額度）。
+- 最佳實踐設定（2026-12-20 01:45）：structured 任務補 muse-native＋groq-120b 能力（7 種任務皆有已啟用免費模組）；最愛重排 muse → 120b → qwen → openrouter-free（已核准者在未核准候選前）；selftest PASS 29 checks（含全任務覆蓋、最愛核准優先、A1–A6）。
+- 子任務免費 API 模式（2026-12-20 01:53 啟用）：parent 僅編排/派工/彙總/核准門；子任務先 `free_router.py route --task <類型>` 預留計數，再依 chosen 呼叫 Groq 免費白名單（`groq.py chat <model>`），結果須工具驗證。單次 ≤2,000 token、輸出 ≤1,024；429/額度硬停不重試、不換帳號/key；密鑰/個資/未公開敏感內容不送免費 API。
+- 目前順序：groq-gpt-oss-120b → groq-qwen3.8-27b → cliproxyapi-local；muse-native 於分流器內 day 硬停至 2026-12-21 00:00（Asia/Taipei）。誠實限制：主對話與子任務編排本體仍為 Muse、仍耗 Muse 方案額度，免費 API 只取代可委派推理。
+- CLIProxyAPI 本體 v8.1.31：僅 127.0.0.1:8317，management/control/discovery/plugins/pprof/request-log 停用，OAuth 空、無帳號/session/帳號池、上游金鑰未注入；systemd unit 已重裝（2026-12-20 02:59 核准，enabled/active，restart 後 root 200、無 key 401、management 404）。`/etc` 為 ephemeral，VM 更換後需由 workspace unit 重裝。
+- 空間更名「萬能分流同步」（slug `mian-fei-mo-zu-fen-liu-qi`）：同步上述正典，僅演練不呼叫、不碰金鑰、不計費；自檢 29/29、健康 96%。
+- Gemini Helium：已確定使用但未啟用——現有 Gemini 專案為 Billing Tier 1 無免費額度，須獨立未綁計費專案＋專用金鑰＋免費額度實查，設 A6 護欄後再逐項核准；免費層內容會用於改進 Google 產品，僅公開非敏感任務。
+- 下一門逐項核准：上游免費金鑰注入、Helium 未綁計費專案、其餘候選啟用、本機 client key 輪替。
