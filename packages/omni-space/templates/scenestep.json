@@ -1,0 +1,162 @@
+{
+  "core": {
+    "uuid": "1b82bc42-f715-4a8a-8d28-d28ee82a584a",
+    "version": "1.0.0",
+    "timestamp": "2026-12-20T18:52:00+08:00",
+    "evidence": [
+      {
+        "uri": "memory://topics/scenestep.md",
+        "kind": "canon-note",
+        "capturedAt": "2026-12-20T18:52:00+08:00"
+      }
+    ]
+  },
+  "slug": "scenestep",
+  "name": "SceneStep",
+  "description": "重建模板，非 Gemini 原文（原文 JSON 被省略，依 schema 自行重建）。SceneStep 推廣與投資人材料空間。",
+  "tags": [
+    "SceneStep",
+    "promotion",
+    "investor-deck"
+  ],
+  "governance": {
+    "traceable": {
+      "zh": "真",
+      "statement": "推廣素材與簡報數字可追溯至來源",
+      "evidenceUris": []
+    },
+    "transparent": {
+      "zh": "善",
+      "disclosure": "對外材料揭露範圍明確，未發布者明標",
+      "publicFields": [
+        "slug",
+        "name",
+        "description",
+        "tags",
+        "lifecycle"
+      ]
+    },
+    "tangible": {
+      "zh": "美",
+      "artifactUris": [],
+      "measurableOutcomes": [
+        "可量測之推廣產物與簡報交付"
+      ]
+    },
+    "trustworthy": {
+      "zh": "信",
+      "immutable": true,
+      "isFrozen": false
+    },
+    "trackable": {
+      "zh": "通",
+      "changeLog": [
+        "2026-12-20 重建模板建立"
+      ]
+    }
+  },
+  "presentation": {
+    "tasteful": true,
+    "note": "附加呈現偏好，非 5T 本體"
+  },
+  "lifecycle": {
+    "phase": "ROOT",
+    "enteredAt": "2026-12-20T18:52:00+08:00"
+  },
+  "slots": [
+    {
+      "id": "knowledge-brand",
+      "kind": "knowledge",
+      "title": "品牌與口號知識",
+      "layout": {
+        "col": 1,
+        "row": 1,
+        "colSpan": 6,
+        "rowSpan": 4
+      },
+      "connector": {
+        "protocol": "local-edge",
+        "endpointRef": "connector://obsidian/vault"
+      }
+    },
+    {
+      "id": "kanban-blue",
+      "kind": "kanban",
+      "title": "Blue 任務看板",
+      "layout": {
+        "col": 7,
+        "row": 1,
+        "colSpan": 6,
+        "rowSpan": 4
+      },
+      "connector": {
+        "protocol": "graphql",
+        "endpointRef": "connector://blue/board",
+        "authRef": "vault://blue/api"
+      }
+    },
+    {
+      "id": "artifact-deck",
+      "kind": "artifact",
+      "title": "投資人簡報產物",
+      "layout": {
+        "col": 1,
+        "row": 5,
+        "colSpan": 6,
+        "rowSpan": 4
+      }
+    },
+    {
+      "id": "agent-junaikey",
+      "kind": "agent",
+      "title": "JunAiKey 萬能代理（execute 逐項核准）",
+      "layout": {
+        "col": 7,
+        "row": 5,
+        "colSpan": 6,
+        "rowSpan": 4
+      },
+      "connector": {
+        "protocol": "mcp",
+        "endpointRef": "mcp://junaikey/omni-agent"
+      }
+    },
+    {
+      "id": "database-supabase",
+      "kind": "database",
+      "title": "Supabase SSOT",
+      "layout": {
+        "col": 1,
+        "row": 9,
+        "colSpan": 12,
+        "rowSpan": 4
+      },
+      "connector": {
+        "protocol": "rest",
+        "endpointRef": "connector://supabase/omni-spaces",
+        "authRef": "vault://supabase/service"
+      }
+    }
+  ],
+  "sharedContextUris": [
+    "memory://topics/scenestep.md"
+  ],
+  "agentBindings": [
+    {
+      "agentId": "junaikey-omni-agent",
+      "capabilities": [
+        "read",
+        "propose",
+        "execute"
+      ],
+      "approvalGate": "per-item",
+      "scope": "SceneStep 空間；execute 逐項核准"
+    }
+  ],
+  "storage": {
+    "adapter": "supabase",
+    "table": "omni_spaces"
+  },
+  "updatedAt": "2026-12-20T18:52:00+08:00",
+  "deletedAt": null
+}

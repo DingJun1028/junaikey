@@ -1,0 +1,164 @@
+{
+  "core": {
+    "uuid": "1b47dd99-d2ea-4666-ae7d-68de79b4a68c",
+    "version": "1.0.0",
+    "timestamp": "2026-12-20T18:52:00+08:00",
+    "evidence": [
+      {
+        "uri": "memory://topics/github-ops.md",
+        "kind": "canon-note",
+        "capturedAt": "2026-12-20T18:52:00+08:00"
+      }
+    ]
+  },
+  "slug": "omniesggo",
+  "name": "Omniesggo 萬能永續系統（ESG GO）",
+  "description": "重建模板，非 Gemini 原文（原文 JSON 被省略，依 schema 自行重建）。ESG GO 永續治理空間：Supabase SSOT、Blue 看板（取代 Aitable）。",
+  "tags": [
+    "ESG GO",
+    "Omniesggo",
+    "5T",
+    "Supabase SSOT",
+    "Blue"
+  ],
+  "governance": {
+    "traceable": {
+      "zh": "真",
+      "statement": "5T 數據信任與證據鏈可追溯至來源文件",
+      "evidenceUris": []
+    },
+    "transparent": {
+      "zh": "善",
+      "disclosure": "治理欄位與揭露範圍公開，機密不入空間",
+      "publicFields": [
+        "slug",
+        "name",
+        "description",
+        "tags",
+        "lifecycle"
+      ]
+    },
+    "tangible": {
+      "zh": "美",
+      "artifactUris": [],
+      "measurableOutcomes": [
+        "可量測之永續報告與治理成果"
+      ]
+    },
+    "trustworthy": {
+      "zh": "信",
+      "immutable": true,
+      "isFrozen": false
+    },
+    "trackable": {
+      "zh": "通",
+      "changeLog": [
+        "2026-12-20 重建模板建立"
+      ]
+    }
+  },
+  "presentation": {
+    "tasteful": true,
+    "note": "附加呈現偏好，非 5T 本體"
+  },
+  "lifecycle": {
+    "phase": "CORE",
+    "enteredAt": "2026-12-20T18:52:00+08:00"
+  },
+  "slots": [
+    {
+      "id": "knowledge-5t",
+      "kind": "knowledge",
+      "title": "5T 白皮書與正典知識",
+      "layout": {
+        "col": 1,
+        "row": 1,
+        "colSpan": 6,
+        "rowSpan": 4
+      },
+      "connector": {
+        "protocol": "local-edge",
+        "endpointRef": "connector://obsidian/vault"
+      }
+    },
+    {
+      "id": "kanban-blue",
+      "kind": "kanban",
+      "title": "Blue 派工看板（取代 Aitable）",
+      "layout": {
+        "col": 7,
+        "row": 1,
+        "colSpan": 6,
+        "rowSpan": 4
+      },
+      "connector": {
+        "protocol": "graphql",
+        "endpointRef": "connector://blue/board",
+        "authRef": "vault://blue/api"
+      }
+    },
+    {
+      "id": "database-supabase",
+      "kind": "database",
+      "title": "Supabase SSOT",
+      "layout": {
+        "col": 1,
+        "row": 5,
+        "colSpan": 6,
+        "rowSpan": 4
+      },
+      "connector": {
+        "protocol": "rest",
+        "endpointRef": "connector://supabase/omni-spaces",
+        "authRef": "vault://supabase/service"
+      }
+    },
+    {
+      "id": "agent-junaikey",
+      "kind": "agent",
+      "title": "JunAiKey 萬能代理（execute 逐項核准）",
+      "layout": {
+        "col": 7,
+        "row": 5,
+        "colSpan": 6,
+        "rowSpan": 4
+      },
+      "connector": {
+        "protocol": "mcp",
+        "endpointRef": "mcp://junaikey/omni-agent"
+      }
+    },
+    {
+      "id": "artifact-report",
+      "kind": "artifact",
+      "title": "永續報告產物",
+      "layout": {
+        "col": 1,
+        "row": 9,
+        "colSpan": 12,
+        "rowSpan": 4
+      }
+    }
+  ],
+  "sharedContextUris": [
+    "memory://topics/github-ops.md"
+  ],
+  "agentBindings": [
+    {
+      "agentId": "junaikey-omni-agent",
+      "capabilities": [
+        "read",
+        "propose",
+        "execute"
+      ],
+      "approvalGate": "per-item",
+      "scope": "ESG GO 空間；execute 逐項核准"
+    }
+  ],
+  "storage": {
+    "adapter": "supabase",
+    "table": "omni_spaces"
+  },
+  "updatedAt": "2026-12-20T18:52:00+08:00",
+  "deletedAt": null
+}
