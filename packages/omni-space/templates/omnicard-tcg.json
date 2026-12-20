@@ -1,0 +1,163 @@
+{
+  "core": {
+    "uuid": "c6cffc51-434a-4c8c-8037-b43c35dbc9b7",
+    "version": "1.0.0",
+    "timestamp": "2026-12-20T18:52:00+08:00",
+    "evidence": [
+      {
+        "uri": "memory://topics/omnicard.md",
+        "kind": "canon-note",
+        "capturedAt": "2026-12-20T18:52:00+08:00"
+      }
+    ]
+  },
+  "slug": "omnicard-tcg",
+  "name": "OmniCard TCG 萬能卡牌",
+  "description": "重建模板，非 Gemini 原文（原文 JSON 被省略，依 schema 自行重建）。OmniCard 216=124+68+24；荷米斯≠荷魯斯；本模板不改任何卡牌數值。",
+  "tags": [
+    "OmniCard",
+    "TCG",
+    "216=124+68+24",
+    "荷米斯"
+  ],
+  "governance": {
+    "traceable": {
+      "zh": "真",
+      "statement": "卡牌引用以「池別＋卡號＋卡名」可追溯",
+      "evidenceUris": []
+    },
+    "transparent": {
+      "zh": "善",
+      "disclosure": "規則與卡池揭露範圍公開",
+      "publicFields": [
+        "slug",
+        "name",
+        "description",
+        "tags",
+        "lifecycle"
+      ]
+    },
+    "tangible": {
+      "zh": "美",
+      "artifactUris": [],
+      "measurableOutcomes": [
+        "可量測之對局與收藏產物"
+      ]
+    },
+    "trustworthy": {
+      "zh": "信",
+      "immutable": true,
+      "isFrozen": false
+    },
+    "trackable": {
+      "zh": "通",
+      "changeLog": [
+        "2026-12-20 重建模板建立"
+      ]
+    }
+  },
+  "presentation": {
+    "tasteful": true,
+    "note": "附加呈現偏好，非 5T 本體"
+  },
+  "lifecycle": {
+    "phase": "PEAK",
+    "enteredAt": "2026-12-20T18:52:00+08:00"
+  },
+  "slots": [
+    {
+      "id": "knowledge-canon",
+      "kind": "knowledge",
+      "title": "卡牌正典與規則（216=124+68+24）",
+      "layout": {
+        "col": 1,
+        "row": 1,
+        "colSpan": 6,
+        "rowSpan": 4
+      },
+      "connector": {
+        "protocol": "local-edge",
+        "endpointRef": "connector://obsidian/vault"
+      }
+    },
+    {
+      "id": "database-cardpool",
+      "kind": "database",
+      "title": "卡池資料（僅計數 124+68+24，不改數值）",
+      "layout": {
+        "col": 7,
+        "row": 1,
+        "colSpan": 6,
+        "rowSpan": 4
+      },
+      "connector": {
+        "protocol": "rest",
+        "endpointRef": "connector://supabase/omni-spaces",
+        "authRef": "vault://supabase/service"
+      }
+    },
+    {
+      "id": "kanban-blue",
+      "kind": "kanban",
+      "title": "Blue 開發看板",
+      "layout": {
+        "col": 1,
+        "row": 5,
+        "colSpan": 6,
+        "rowSpan": 4
+      },
+      "connector": {
+        "protocol": "graphql",
+        "endpointRef": "connector://blue/board",
+        "authRef": "vault://blue/api"
+      }
+    },
+    {
+      "id": "agent-junaikey",
+      "kind": "agent",
+      "title": "JunAiKey 萬能代理（execute 逐項核准）",
+      "layout": {
+        "col": 7,
+        "row": 5,
+        "colSpan": 6,
+        "rowSpan": 4
+      },
+      "connector": {
+        "protocol": "mcp",
+        "endpointRef": "mcp://junaikey/omni-agent"
+      }
+    },
+    {
+      "id": "artifact-arena",
+      "kind": "artifact",
+      "title": "競技場產物",
+      "layout": {
+        "col": 1,
+        "row": 9,
+        "colSpan": 12,
+        "rowSpan": 4
+      }
+    }
+  ],
+  "sharedContextUris": [
+    "memory://topics/omnicard.md"
+  ],
+  "agentBindings": [
+    {
+      "agentId": "junaikey-omni-agent",
+      "capabilities": [
+        "read",
+        "propose",
+        "execute"
+      ],
+      "approvalGate": "per-item",
+      "scope": "OmniCard TCG 空間；execute 逐項核准；不改卡牌數值"
+    }
+  ],
+  "storage": {
+    "adapter": "supabase",
+    "table": "omni_spaces"
+  },
+  "updatedAt": "2026-12-20T18:52:00+08:00",
+  "deletedAt": null
+}
