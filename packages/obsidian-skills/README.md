@@ -29,3 +29,12 @@ DingJun 指示「加入 JunAiKey」（2026-12-18，Feed：Obsidian skills 教 ag
 
 ## 驗證
 `npm test`（node strip-types，9 tests）；`npm run typecheck`。
+
+## 技能安裝同步（2026-12-20）
+DingJun 指示安裝 `obsidianmd/obsidian-skills`；上游 v1.2.4（MIT，commit `43d0e1f`，與 12-18 查證相同）。
+七技能已適配安裝為 Muse custom skills（版本 `1.2.4-junaikey.1`），本目錄 `skills/` 為同步副本：
+obsidian-markdown / obsidian-bases / json-canvas 為可用格式技能；
+obsidian-cli（雲端不可用）、obsidian-headless（付費訂閱＋登入，未啟用）、
+defuddle / knap（只借模式、不裝本體）為邊界/模式技能。
+上游 scripts/workflows 為 release 維護用，未複製未執行；無 hooks。
+邊界不變：指定 vault、寫入逐項核准、刪移 `.trash`、機密不入筆記、未授權 vault 不讀。
