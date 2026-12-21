@@ -1,0 +1,5 @@
+name: "shufflekit_cards"
+title: "ShuffleKit 卡牌管理"
+description: "以 CSV/JSON/Google Sheets 匯入匯出管理 ShuffleKit 卡牌，含驗證、比對與正典檢查。ShuffleKit 無公開 API 時使用。"
+category: "Work and knowledge"
+include_in_prompt: true

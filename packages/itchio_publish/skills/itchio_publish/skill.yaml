@@ -1,0 +1,5 @@
+name: "itchio_publish"
+title: "itch.io 發布與驗證"
+description: "Publish or update an HTML game on itch.io and verify it through the API and public page. Use for itch.io uploads, replacements and release checks."
+category: "Work and knowledge"
+include_in_prompt: true

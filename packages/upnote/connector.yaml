@@ -1,0 +1,6 @@
+id: "custom.upnote"
+title: "UpNote"
+description: "Read UpNote exports locally (no official API, read-only export folder or secret share link, no credentials)."
+include_in_prompt: true
+require_auth: false
+aliases: ["UpNote 匯出", "upnote_read"]

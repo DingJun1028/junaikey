@@ -1,0 +1,5 @@
+name: "funnow_booking"
+title: "FunNow 即時預訂"
+description: "以官方網站瀏覽器路徑搜尋與預訂 FunNow 餐廳、住宿、按摩與活動，含需求整理、比價與付款核准。FunNow 無公開 API 時使用。"
+category: "Travel and local plans"
+include_in_prompt: true

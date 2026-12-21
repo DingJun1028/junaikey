@@ -1,0 +1,25 @@
+name: github_ci_root_cause_triage
+title: GitHub CI root cause triage
+description: Diagnose failing GitHub Actions checks by root cause across repositories, separating pre-existing failures, lockfile desync, workflow defects and external blockers before fixing or merging.
+category: Work and knowledge
+include_in_prompt: true
+skill_improvement:
+  managed: true
+  status: active
+  evidence_handles:
+  - message:assistant-msg-d369e6af-608b-221b-2c6f-508c715583da
+  - message:assistant-msg-18574cae-1ce8-9b37-4f1d-ad19069153df
+  - message:assistant-msg-57516595-1074-1ea3-3d6d-2fde3aa9c190
+  - message:assistant-msg-9f6008dd-940c-eaa3-1e3b-8febd5a7d751
+  - message:assistant-msg-1da5205a-73b8-e10c-2f73-346523e254c2
+  - message:720b1e39-c947-4fb6-826a-ec193cb26d8c
+  - message:assistant-msg-f55986d5-651c-0e46-0702-aa341269bebf
+  measurement:
+    proxy_metric_id: objective_success_rate
+    success_criterion: Over the window, every GitHub CI failure report groups checks by root cause, labels pre-existing versus change-introduced failures with a base branch or unrelated pull request comparison, verifies lockfile fixes by frozen install or first post fix CI result on the named commit, and never skips or weakens a check to fake green, with external credential or authorization blockers listed separately for the user.
+    window_days: 14
+  needs_review: false
+  rationale: Lockfile and manifest desync recurred as the CI root cause across repositories in one day. Eight Omniesggo failures traced to a stale peer string blocking frozen install and turned green after one repair (message:assistant-msg-d369e6af-608b-221b-2c6f-508c715583da), lockfile regeneration was needed again for junaikey and esggo (message:assistant-msg-18574cae-1ce8-9b37-4f1d-ad19069153df), Omniesggo (message:assistant-msg-57516595-1074-1ea3-3d6d-2fde3aa9c190) and esggo (message:assistant-msg-9f6008dd-940c-eaa3-1e3b-8febd5a7d751). Proving failures pre-existing required comparing an unrelated pull request (message:assistant-msg-1da5205a-73b8-e10c-2f73-346523e254c2), the user supplied a cause taxonomy and a no-skip rule for externally blocked checks (message:720b1e39-c947-4fb6-826a-ec193cb26d8c), and a four repository audit found lockfile desync and workflow defects as the main causes (message:assistant-msg-f55986d5-651c-0e46-0702-aa341269bebf). Skill search found no existing CI triage skill, the GitHub connector covers operations only, the managed github_preflight amendment covers upload routing and is still in its measurement window, and email_alert_dedup covers alert suppression rather than diagnosis. This skill codifies the classification, pre-existing comparison, lockfile repair and no-fake-green reporting method that the evidence shows being re-derived per repository.
+  review_after: 2026-12-27T06:00:20.019696+00:00
+  reviewed_at: 2026-12-13T06:00:20.019696+00:00
+  run_id: sirun_ef671587802144278df242d440bf43c8
