@@ -1,0 +1,61 @@
+name: packages-test
+# P1-3 CI gate 擴覆蓋：personal-vault 以外、具 test script 的 packages 全跑。
+# 設計節流（Actions 分鐘曾 100% 用盡、reset 未確認）：
+# - 單一 job 依序跑全部 packages，不用 matrix（避免 30 個 job 各自 setup/install 的分鐘倍增）。
+# - 只觸發 pull_request 與 push to main；分支 push 無 PR 時不跑。
+# - concurrency 取消同 ref 舊跑。
+# - 共用相依只在 root 安裝一次（node 模組解析向上找到 root node_modules），
+#   版本取各 package 宣告範圍的交集上限：typebox ^0.34.0/^0.34.52、typescript ^5.x、@types/node ^22。
+# personal-vault 已由 personal-vault-test.yml 的 required `test` 覆蓋，此處排除避免重複分鐘。
+# ponytail / superpowers 無 package.json 與測試，不在覆蓋範圍。
+# 未來若將 `packages-test` 設為 required，pull_request 不可加 paths 限定
+# （否則未碰 packages 的 PR 永遠 pending，#109 實例）。
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: packages-test-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+jobs:
+  packages-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install shared test dependencies once (no secrets, ignore scripts)
+        run: >-
+          npm install --no-save --ignore-scripts --no-audit --no-fund
+          @sinclair/typebox@0.34.52 typescript@5.9.3 @types/node@22
+      - name: Run package tests (all, collect failures)
+        run: |
+          fail=0; count=0; failed=""
+          for pj in packages/*/package.json; do
+            dir=$(dirname "$pj")
+            name=$(basename "$dir")
+            if [ "$name" = "personal-vault" ]; then
+              echo "== $name (skip: covered by required test gate)"
+              continue
+            fi
+            if ! node -e "const j=require('./$pj'); process.exit(j.scripts&&j.scripts.test?0:1)"; then
+              echo "== $name (skip: no test script)"
+              continue
+            fi
+            count=$((count+1))
+            echo "== $name"
+            if timeout 180 npm --prefix "$dir" test --silent; then
+              echo "PASS $name"
+            else
+              echo "FAIL $name"
+              fail=$((fail+1)); failed="$failed $name"
+            fi
+          done
+          echo "packages=$count failed=$fail$failed"
+          test "$count" -gt 0 && test "$fail" -eq 0
+      - name: Run master-key learn.py tests
+        run: python3 packages/master-key/skill/scripts/test_learn.py
