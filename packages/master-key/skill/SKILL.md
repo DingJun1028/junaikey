@@ -1,0 +1,60 @@
+---
+name: junaikey
+version: 1.2.0
+description: 萬能元鑰（JunAiKey Master Key）。觸及 JunAiKey／JunAiKey-Dashboard 的任何任務，先旋開七道鎖：知識庫、最佳實踐、記憶庫、金鑰庫、成長、總司令台、萬能筆記；技能用畢以 learn.py 記帳、養熟練度、把驗證過的連續技融合成新技能。觸發詞：/junaikey、萬能元鑰、萬能鑰匙、進 JunAiKey、專案狀態、改版發佈、對話頁、代理、CI、技能紀錄、熟練度、技能融合、學習迴路。
+---
+
+# 萬能元鑰 · JunAiKey Master Key
+
+進專案先開七鎖，再動手。
+
+**單一正典宣告（2026-12-21，v1.2.0）**：本檔為萬能元鑰技能唯一正典。
+`SKILL-v2.md`（聖物敘事＋憑證索引段）已吸收進本檔「金鑰庫」鎖，原文歸檔保留、加註 superseded，不再作為依據。
+v1.1.0 的 iSH 路徑（`/var/minis/...`、status.sh、release.sh、check.py）已全數移除——該環境不在 Muse 本機，照舊開鑰會踩空。
+倉庫同步位置：`DingJun1028/junaikey` 的 `packages/master-key/skill/`（與本機同內容；合併逐項核准）。
+
+## 七鎖對映（Muse 環境）
+
+| 鎖 | 來源（實存路徑／工具） | 動作 |
+|---|---|---|
+| 知識庫 | `~/workspace/obsidian-vault/`（00-收件匣～90-範本，含 `10-JunAiKey/`）；倉庫 `DingJun1028/junaikey`（GitHub 連接器 `/opt/hatch/bin/github`） | 先讀地圖與正典再改檔；引用倉庫狀態先回讀 main／open PR，不憑記憶 |
+| 最佳實踐 | GitHub 連接器唯讀查核＋分支 PR；personal-vault `test` 為 required check、全 PR 觸發 | 本機建置/測試/文件/開 PR 一次跑完；合併、部署、刪除、付款、密鑰、migration 逐項核准，不跳步、不強合 |
+| 記憶庫 | `muse.memory_search`／`muse.memory_get`；`~/MEMORY.md`＋`~/memory/topics/` | 開場先召回近事（關鍵字 `JunAiKey`＋當下主題），免重踩坑；召回不精準時換關鍵字組再查 |
+| 金鑰庫 | OmniVault（`~/workspace/custom-skills/omni-vault/SKILL.md`，v4.1.0 三層正典；`~/workspace/goals/omnivault/`） | 永不讀寫、不回顯金鑰值；只索引 metadata（名稱、updated_at、指紋、輪替狀態），90 日輪替、75 日提醒；可用性實測只回 HTTP 狀態 |
+| 成長 | `scripts/learn.py`（本技能目錄）；狀態 `~/.junaikey/learn.jsonl` | 任務後記帳養熟練度；教訓回寫記憶/筆記；結構性變更同步 docs |
+| 總司令台 | GitHub 連接器（main／PR／checks 回讀）＋記憶召回拼狀態表；線上 Dashboard `https://dingjun1028.github.io/JunAiKey-Dashboard/`（JS 渲染真值未驗證，勿當已確認） | 開場回一表：main commit、open PR、checks、待核准門，再問或直接動手 |
+| 萬能筆記 | `~/workspace/obsidian-vault/`（永久筆記）＋Twos 捕捉（`~/workspace/custom-skills/twos-capture/SKILL.md`） | 過程記 daily/主題筆記；機密不入筆記；寫入逐項核准、刪除雙重確認 |
+
+## 開鑰 60 秒
+1. `muse.memory_search` 召回 JunAiKey 近事
+2. GitHub 連接器回讀 junaikey main 與 open PR／checks
+3. `python3 scripts/learn.py stats` 看熟練度（在技能目錄下跑）
+4. 回一表給使用者（現況／缺口／待核准門），再問或直接動手
+
+## 核准門邊界（全自主授權下不動的線）
+- 可一次跑完：本機建置、測試、文件、唯讀查核、開 PR、打包。
+- 逐項核准：對外寄送、合併 PR、刪除、付款、密鑰輪替/撤銷、部署、production migration、unlock。
+- 金鑰明文永不進技能、知識庫、對話、倉庫；只留 metadata。登入/2FA 由 DingJun 親手。
+- 子任務走免費分流（free_router 預留＋Groq 白名單），只送去識別化摘要；主對話與編排仍耗 Muse 額度，不宣稱全免費。
+
+## 憑證後設資訊索引（吸收自 SKILL-v2，2026-12-14 更新段）
+- 統一正典：omni-vault v4.1.0（UpNote 解鎖／Bitwarden 密碼層／加密聖櫃三層），舊路徑 upnote-secure-link 相容保留，衝突以 omni-vault 為準。
+- 索引僅記名稱、updated_at、SHA-256 指紋前 12 hex、輪替狀態；交付走安全卡／OneTimeSecret 類通道，不經對話明文。
+- 歷史紀錄（2026-12-14）：Supabase 全面輪換完成、legacy API keys 停用、access token 全撤銷、DB 密碼重設；Bitwarden 登入存 Secure Vault、唯讀驗證 21 項目（只名稱）。此段為當時快照，現況以 OmniVault health 與記憶為準，不逐項沿用。
+
+## 學習迴路（技能記帳 → 熟練 → 融合）
+腳本 `scripts/learn.py`，狀態檔 `~/.junaikey/learn.jsonl`（可用 `JUNAIKEY_STATE_DIR` 換位置）。一律在技能目錄下跑 `python3 scripts/learn.py …`。
+
+1. **記帳**：`record --skill junaikey --combo 'junaikey->skill-creator' --outcome success|partial|fail --note '一句話'`
+   只在真的用過才記；失敗照記，不美化；append-only，不覆寫歷史。
+2. **熟練度**：`stats`（加 `--json` 給程式吃）。分級：未習 → 見習（<3）→ 熟練（≥3 且成功率 ≥0.6）→ 精通（≥10，≥0.75）→ 絕妙（≥20，≥0.85）。`partial` 不計成功。
+3. **融合（草稿）**：`fuse --skills junaikey,skill-creator --name my-combo` 只印草稿骨架到 stdout，不落檔；`auto` 未啟用（明標）。草稿先讀再補細節、跑過真任務才升版，不要把自動生成內容直接上架。
+
+驗證：`python3 scripts/test_learn.py`（暫存目錄實跑 record/stats/分級邊界，不碰真實狀態檔）。
+
+## 坑冊（踩過）
+- iSH 時代路徑（`/var/minis/...`、hooks、proxy.py、release.sh）在 Muse 本機全不存在——v1.2.0 已移除，不要照舊技能找檔。
+- `learn.py` 曾整支缺失、記帳停在 1 筆（2026-12-21 盤點發現，v1.2.0 補回）；改完必 `stats` 實跑，CLI 靜默 exit 0 不算成功。
+- Dashboard 靜態抓取三欄全「—」：JS 未執行不等於空殼、也不等於正常，渲染真值需瀏覽器驗證後才可宣稱。
+- GitHub MCP 輪詢 checks 會遇 429：減量查詢、等待恢復，不換帳號規避。
+- 大檔分段寫；疑字元用 `ord()` 驗。
