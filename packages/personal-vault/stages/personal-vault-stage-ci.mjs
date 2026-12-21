@@ -10,16 +10,14 @@
 // 日期邊界以 Asia/Taipei 日曆日為準（不用 UTC 日期）；檢視須明示
 // simulation true/false，夾具模擬不得宣稱真實檢視已發生。
 import { hashOf } from "./personal-vault-ai.mjs";
-import { validateStageCHSnapshot } from "./personal-vault-stage-ch.mjs";
+import { validateStageCHSnapshot, taipeiDate, addCalendarDays } from "./personal-vault-stage-ch.mjs";
+export { taipeiDate };
 const clone=(v)=>JSON.parse(JSON.stringify(v));
 const isHuman=(a)=>a?.type==="human"&&!!a.id;
 const DECISIONS=new Set(["renew-90","keep","propose-dispose"]);
 const FORBIDDEN=/^(password|passwd|secret|token|api[_-]?key|key[_-]?value|credential|id[_-]?number|certificate[_-]?number)$/i;
-// Asia/Taipei 日曆日（YYYY-MM-DD）：到期判定與續存起算皆以此為準。
-export function taipeiDate(d){const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Taipei",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(d);
- const get=(t)=>parts.find(p=>p.type===t).value;return `${get("year")}-${get("month")}-${get("day")}`;}
-const addDays=(dateStr,days)=>{const[y,m,d]=dateStr.split("-").map(Number);
- return new Date(Date.UTC(y,m-1,d+days)).toISOString().slice(0,10);};
+// Asia/Taipei 日曆日（taipeiDate／addCalendarDays 由 CH 匯出共用）：
+// 到期判定、首個 90 天到期日與續存起算皆以台北日曆日為準。
 export class PersonalVaultStageCI{
  #ch;#now;#ledger=[];#seq=0;#fourteenthReview=null;#fourteenthCloseout=null;
  constructor({stageCH,now=()=>new Date()}={}){
@@ -64,7 +62,7 @@ export class PersonalVaultStageCI{
   const plan=this.fourteenthRetentionReviewPlan();
   if(!plan.fourteenthDeliveryVerified)throw new Error("十四度週期存證尚未交付驗證，不可保存檢視（fail-closed）");
   if(!plan.fourteenthDueReached)throw new Error(`十四度週期保存檢視未到期（${plan.fourteenthRetentionReviewDue}，Asia/Taipei 今日 ${plan.todayTaipei}），拒提前檢視（fail-closed）`);
-  const nextDue=decision==="renew-90"?addDays(plan.todayTaipei,90):plan.fourteenthRetentionReviewDue;
+  const nextDue=decision==="renew-90"?addCalendarDays(plan.todayTaipei,90):plan.fourteenthRetentionReviewDue;
   this.#fourteenthReview={status:"fourteenth-retention-reviewed",reviewedAt:this.#now().toISOString(),reviewedBy:actor.id,decision,previousReviewDue:plan.fourteenthRetentionReviewDue,nextReviewDue:nextDue,timezone:"Asia/Taipei",simulation,evidenceMode:simulation?"fixture-simulation":"real",disposalProposed:decision==="propose-dispose",deleted:false,autoDelete:false,secretsTouched:false};
   this.#fourteenthReview.reviewHash=hashOf(this.#fourteenthReview);
   this.#log(actor,"review-fourteenth-retention",{result:"reviewed",decision,simulation,reviewHash:this.#fourteenthReview.reviewHash});
@@ -84,6 +82,16 @@ export function validateStageCISnapshot(snap){const walk=(v,p)=>{if(Array.isArra
  for(const f of["twelfthCycleStarted","twelfthReviewed","twelfthCertificateIssued","twelfthSealed","twelfthPackageExported","twelfthDelivered","twelfthDeliveryVerified","twelfthRetentionReviewed","twelfthCloseoutRecorded","twelfthDispositionExecuted","twelfthDisposalApproved","thirteenthCycleStarted","thirteenthReviewed","thirteenthCertificateIssued","thirteenthSealed","thirteenthPackageExported","thirteenthDelivered","thirteenthDeliveryVerified","thirteenthRetentionReviewed","thirteenthCloseoutRecorded","thirteenthDispositionExecuted","thirteenthDisposalApproved","fourteenthCycleStarted","fourteenthReviewed","fourteenthCertificateIssued","fourteenthSealed","fourteenthPackageExported","fourteenthDelivered","fourteenthDeliveryVerified","fourteenthRetentionReviewed","fourteenthCloseoutRecorded"])if(typeof snap.status?.[f]!=="boolean")throw new Error(`快照 ${f} 須為布林`);
  if(snap.status.fourteenthCloseoutRecorded&&!snap.status.fourteenthRetentionReviewed)throw new Error("快照不一致：十四度週期收尾紀錄但未保存檢視");
  if(snap.status.fourteenthRetentionReviewed&&!snap.status.fourteenthDeliveryVerified)throw new Error("快照不一致：已十四度週期保存檢視但未交付驗證");
+ // simulation metadata 一致性：檢視前 simulation:null 且真實檢視未發生；
+ // 檢視後 simulation 須 boolean，真實檢視只在 simulation===false 時成立，
+ // 夾具模擬（simulation:true）不得同時宣稱真實檢視已發生。
+ if(snap.status.fourteenthRetentionReviewed){
+  if(typeof snap.status.simulation!=="boolean")throw new Error("快照不一致：已保存檢視 simulation 須為布林");
+  if(snap.status.realFourteenthReviewOccurred!==(snap.status.simulation===false))throw new Error("快照不一致：simulation 與 realFourteenthReviewOccurred 矛盾，夾具模擬不得冒充真實檢視");
+ }else{
+  if(snap.status.simulation!==null)throw new Error("快照不一致：未保存檢視 simulation 須為 null");
+  if(snap.status.realFourteenthReviewOccurred!==false)throw new Error("快照不一致：未保存檢視 realFourteenthReviewOccurred 須為 false");
+ }
  if(snap.status.deleted!==false)throw new Error("快照不一致：deleted 須為 false（不自動刪除）");
  const base=validateStageCHSnapshot({...snap,stage:"CH",status:{...snap.status,stage:"CH"}});
  return{...base,fourteenthRetentionReviewed:snap.status.fourteenthRetentionReviewed,fourteenthCloseoutRecorded:snap.status.fourteenthCloseoutRecorded,ledgerCount:snap.ledger?.length??0};}
