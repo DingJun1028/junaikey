@@ -10,6 +10,13 @@ import { validateStageCGSnapshot } from "./personal-vault-stage-cg.mjs";
 const clone=(v)=>JSON.parse(JSON.stringify(v));
 const isHuman=(a)=>a?.type==="human"&&!!a.id;
 const FORBIDDEN=/^(password|passwd|secret|token|api[_-]?key|key[_-]?value|credential|id[_-]?number|certificate[_-]?number)$/i;
+// Asia/Taipei 日曆日（YYYY-MM-DD）：90 天保存檢視到期日以台北日曆日為準，
+// 不用 UTC 日期（台北清晨交付時 UTC 仍前一日，舊算法閘門提前約一天開啟）。
+export function taipeiDate(d){const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Taipei",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(d);
+ const get=(t)=>parts.find(p=>p.type===t).value;return `${get("year")}-${get("month")}-${get("day")}`;}
+export function addCalendarDays(dateStr,days){const[y,m,d]=dateStr.split("-").map(Number);
+ return new Date(Date.UTC(y,m-1,d+days)).toISOString().slice(0,10);}
+export function taipeiRetentionReviewDue(d){return addCalendarDays(taipeiDate(d),90);}
 export class PersonalVaultStageCH{
  #cg;#now;#ledger=[];#seq=0;#fourteenthDelivery=null;#fourteenthVerified=null;
  constructor({stageCG,now=()=>new Date()}={}){
@@ -51,7 +58,7 @@ export class PersonalVaultStageCH{
   if(this.#fourteenthDelivery)return{...clone(this.#fourteenthDelivery),idempotent:true};
   if(!this.#cg.fourteenthArchivePlan().fourteenthPackageExported)throw new Error("十四度週期存證包未匯出，不可登記交付（fail-closed）");
   const pkg=this.#cg.exportFourteenthEvidencePackage(actor);
-  const reviewDue=new Date(this.#now().getTime()+90*864e5).toISOString().slice(0,10);
+  const reviewDue=taipeiRetentionReviewDue(this.#now());
   this.#fourteenthDelivery={status:"fourteenth-delivered-registered",deliveredAt:this.#now().toISOString(),deliveredBy:actor.id,destinationRef:destinationRef.trim(),packageHash:pkg.packageHash,archiveHash:pkg.archiveHash,sealHash:pkg.sealHash,autoSent:false,retentionReviewDue:reviewDue,deleted:false,secretsTouched:false};
   this.#fourteenthDelivery.deliveryHash=hashOf(this.#fourteenthDelivery);
   this.#log(actor,"deliver-fourteenth-evidence",{result:"registered",deliveryHash:this.#fourteenthDelivery.deliveryHash,retentionReviewDue:reviewDue});
