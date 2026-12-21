@@ -1669,4 +1669,22 @@ throws(()=>validateStageCJSnapshot({...snap,status:{...snap.status,fourteenthRet
 throws(()=>validateStageCJSnapshot({...snap,status:{...snap.status,fifteenthCycleStarted:true,fourteenthDispositionExecuted:false}}),/不一致/,"CJ快照十五度啟動但處置未執行拒");
 throws(()=>validateStageCJSnapshot({...snap,status:{...snap.status,fourteenthDispositionSimulation:false,realFourteenthDispositionOccurred:true}}),/simulation|冒充/,"CJ快照夾具升級冒充真實處置拒");
 throws(()=>validateStageCJSnapshot({...snap,status:{...snap.status,fourteenthDispositionSimulation:"true"}}),/Simulation|simulation/,"CJ快照處置simulation非布林拒");
+// 提議處置未結案（核准≠結案）快照不得標十五度已啟動；非提議處置不得標已核准。
+throws(()=>validateStageCJSnapshot({...snap,status:{...snap.status,fifteenthCycleStarted:true}}),/不一致/,"CJ快照提議未結案十五度啟動拒");
+throws(()=>validateStageCJSnapshot({...snap,status:{...snap.status,fourteenthRetentionDecision:"renew-90",fourteenthDispositionStatus:"fourteenth-renewed-90-scheduled",fourteenthDisposalApproved:true}}),/不一致/,"CJ快照非提議處置已核准拒");
+ok(validateStageCJSnapshot({...snap,status:{...snap.status,fourteenthRetentionDecision:"renew-90",fourteenthDispositionStatus:"fourteenth-renewed-90-scheduled",fourteenthDisposalApproved:false,fifteenthCycleStarted:true}}).ok,"CJ快照renew-90十五度啟動合法");
+// 跨台北午夜同源：now 序列在擷取與下一次呼叫間跨界，*At 與 *DateTaipei 仍同源
+// （台北 2026-12-22 23:59:59.999 → 2026-12-23 00:00:00.001，夾具模擬）。
+const seqTimes=[new Date("2026-12-22T15:59:59.999Z"),new Date("2026-12-22T16:00:00.001Z")];
+const makeSeqNow=()=>{let i=0;return()=>seqTimes[i++%2];};
+const stubCI=(decision)=>({fourteenthCloseoutRecorded:true,fourteenthCloseoutRecord:()=>({retentionDecision:decision,recordHash:"fixture-record",reviewHash:"fixture-review",nextReviewDue:"2027-03-22",simulation:true,evidenceMode:"fixture-simulation"})});
+const cjSeq=new PersonalVaultStageCJ({stageCI:stubCI("propose-dispose"),now:makeSeqNow()});
+const dispSeq=cjSeq.executeFourteenthDisposition(human);
+ok(dispSeq.executedDateTaipei==="2026-12-22"&&dispSeq.executedDateTaipei===taipeiDate(new Date(dispSeq.executedAt)),"跨午夜處置executedAt與executedDateTaipei同源");
+const apprSeq=cjSeq.approveFourteenthDisposalProposal(human,{approvalHash:dispSeq.dispositionHash});
+ok(apprSeq.approvedDateTaipei==="2026-12-22"&&apprSeq.approvedDateTaipei===taipeiDate(new Date(apprSeq.approvedAt)),"跨午夜核准approvedAt與approvedDateTaipei同源");
+const cjSeqRenew=new PersonalVaultStageCJ({stageCI:stubCI("renew-90"),now:makeSeqNow()});
+cjSeqRenew.executeFourteenthDisposition(human);
+const cycSeq=cjSeqRenew.startFifteenthCycle(human);
+ok(cycSeq.startedDateTaipei==="2026-12-22"&&cycSeq.startedDateTaipei===taipeiDate(new Date(cycSeq.startedAt)),"跨午夜啟動startedAt與startedDateTaipei同源");
 console.log(`test-personal-vault-stage-cj PASS (${n} assertions)`);

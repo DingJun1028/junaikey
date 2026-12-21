@@ -53,7 +53,9 @@ export class PersonalVaultStageCJ{
   if(!this.#ci.fourteenthCloseoutRecorded)throw new Error("十四度週期收尾紀錄未產出，不可執行處置（fail-closed）");
   const record=this.#ci.fourteenthCloseoutRecord(actor);const d=record.retentionDecision;
   // simulation 承接收尾紀錄：夾具檢視的處置仍為夾具，不得升級冒充真實處置。
-  this.#disposition={status:d==="renew-90"?"fourteenth-renewed-90-scheduled":d==="keep"?"fourteenth-kept":"fourteenth-disposal-proposal-draft",executedAt:this.#now().toISOString(),executedDateTaipei:taipeiDate(this.#now()),executedBy:actor.id,decision:d,recordHash:record.recordHash,reviewHash:record.reviewHash,nextReviewDue:record.nextReviewDue,timezone:"Asia/Taipei",simulation:record.simulation,evidenceMode:record.evidenceMode,realDispositionOccurred:record.simulation===false,disposalProposal:d==="propose-dispose"?{status:"draft-not-applied",requiresPerItemApproval:true,deleted:false}:null,deleted:false,autoDelete:false,secretsTouched:false};
+  // 時間只擷取一次：executedAt 與 executedDateTaipei 同源，跨台北午夜不晚一天。
+  const at=this.#now();
+  this.#disposition={status:d==="renew-90"?"fourteenth-renewed-90-scheduled":d==="keep"?"fourteenth-kept":"fourteenth-disposal-proposal-draft",executedAt:at.toISOString(),executedDateTaipei:taipeiDate(at),executedBy:actor.id,decision:d,recordHash:record.recordHash,reviewHash:record.reviewHash,nextReviewDue:record.nextReviewDue,timezone:"Asia/Taipei",simulation:record.simulation,evidenceMode:record.evidenceMode,realDispositionOccurred:record.simulation===false,disposalProposal:d==="propose-dispose"?{status:"draft-not-applied",requiresPerItemApproval:true,deleted:false}:null,deleted:false,autoDelete:false,secretsTouched:false};
   this.#disposition.dispositionHash=hashOf(this.#disposition);
   this.#log(actor,"execute-fourteenth-disposition",{result:this.#disposition.status,decision:d,simulation:this.#disposition.simulation,dispositionHash:this.#disposition.dispositionHash});
   return clone(this.#disposition);}
@@ -61,7 +63,8 @@ export class PersonalVaultStageCJ{
   if(this.#disposalApproval)return{...clone(this.#disposalApproval),idempotent:true};
   if(!this.#disposition||this.#disposition.decision!=="propose-dispose")throw new Error("無待核准十四度週期處置提案（fail-closed）");
   if(approvalHash!==this.#disposition.dispositionHash)throw new Error("十四度週期處置提案雜湊不符，拒絕核准（fail-closed）");
-  this.#disposalApproval={status:"fourteenth-disposal-approved-not-deleted",approvedAt:this.#now().toISOString(),approvedDateTaipei:taipeiDate(this.#now()),approvedBy:actor.id,dispositionHash:approvalHash,timezone:"Asia/Taipei",simulation:this.#disposition.simulation,evidenceMode:this.#disposition.evidenceMode,deleted:false,actualDisposalRequiresSeparateApproval:true,secretsTouched:false};
+  const at=this.#now(); // 只擷取一次，approvedAt 與 approvedDateTaipei 同源
+  this.#disposalApproval={status:"fourteenth-disposal-approved-not-deleted",approvedAt:at.toISOString(),approvedDateTaipei:taipeiDate(at),approvedBy:actor.id,dispositionHash:approvalHash,timezone:"Asia/Taipei",simulation:this.#disposition.simulation,evidenceMode:this.#disposition.evidenceMode,deleted:false,actualDisposalRequiresSeparateApproval:true,secretsTouched:false};
   this.#disposalApproval.approvalHash=hashOf(this.#disposalApproval);
   this.#log(actor,"approve-fourteenth-disposal-proposal",{result:"approved-not-deleted",simulation:this.#disposalApproval.simulation,approvalHash:this.#disposalApproval.approvalHash});
   return clone(this.#disposalApproval);}
@@ -69,7 +72,8 @@ export class PersonalVaultStageCJ{
   if(this.#fifteenth)return{...clone(this.#fifteenth),idempotent:true};
   if(!this.#disposition)throw new Error("十四度週期收尾處置未執行，不可啟動十五度週期（fail-closed）");
   if(this.#disposition.decision==="propose-dispose")throw new Error("十四度週期提議處置未結案，不可啟動十五度週期（fail-closed）");
-  this.#fifteenth={status:"fifteenth-cycle-active",startedAt:this.#now().toISOString(),startedDateTaipei:taipeiDate(this.#now()),startedBy:actor.id,decision:this.#disposition.decision,nextReviewDue:this.#disposition.nextReviewDue,timezone:"Asia/Taipei",weeklyHealth:true,rotationDays:90,simulation:this.#disposition.simulation,evidenceMode:this.#disposition.evidenceMode,realCycleStartOccurred:this.#disposition.simulation===false,deleted:false,secretsTouched:false};
+  const at=this.#now(); // 只擷取一次，startedAt 與 startedDateTaipei 同源
+  this.#fifteenth={status:"fifteenth-cycle-active",startedAt:at.toISOString(),startedDateTaipei:taipeiDate(at),startedBy:actor.id,decision:this.#disposition.decision,nextReviewDue:this.#disposition.nextReviewDue,timezone:"Asia/Taipei",weeklyHealth:true,rotationDays:90,simulation:this.#disposition.simulation,evidenceMode:this.#disposition.evidenceMode,realCycleStartOccurred:this.#disposition.simulation===false,deleted:false,secretsTouched:false};
   this.#fifteenth.cycleHash=hashOf(this.#fifteenth);
   this.#log(actor,"start-fifteenth-cycle",{result:"active",simulation:this.#fifteenth.simulation,cycleHash:this.#fifteenth.cycleHash});
   return clone(this.#fifteenth);}
@@ -82,6 +86,11 @@ export function validateStageCJSnapshot(snap){const walk=(v,p)=>{if(Array.isArra
  if(snap.status.fifteenthCycleStarted&&!snap.status.fourteenthDispositionExecuted)throw new Error("快照不一致：十五度週期已啟動但十四度週期處置未執行");
  if(snap.status.fourteenthDispositionExecuted&&!snap.status.fourteenthCloseoutRecorded)throw new Error("快照不一致：十四度週期處置已執行但無十四度週期收尾紀錄");
  if(snap.status.fourteenthDisposalApproved&&!snap.status.fourteenthDispositionExecuted)throw new Error("快照不一致：十四度週期處置已核准但處置未執行");
+ // 提議處置未結案不可啟動十五度（核准≠結案）：快照不得接受執行期拒絕的狀態；
+ // renew-90／keep 合法啟動不受影響。
+ if(snap.status.fifteenthCycleStarted&&(snap.status.fourteenthRetentionDecision==="propose-dispose"||snap.status.fourteenthDispositionStatus==="fourteenth-disposal-proposal-draft"))throw new Error("快照不一致：十四度週期提議處置未結案但十五度週期已啟動");
+ // 核准只存在於提議處置草稿：非提議處置（renew-90／keep）不得標已核准。
+ if(snap.status.fourteenthDisposalApproved&&snap.status.fourteenthDispositionStatus!=="fourteenth-disposal-proposal-draft")throw new Error("快照不一致：十四度週期處置已核准但處置狀態非提議處置草稿");
  // simulation 一致性承接 CI：處置 simulation 須與檢視 simulation 相同，
  // 夾具處置不得宣稱真實處置已發生；未處置時 simulation 須為 null。
  if(snap.status.fourteenthDispositionExecuted){

@@ -48,6 +48,6 @@ DingJun 核准開同步 PR（合併逐項核准）。本目錄封裝個人聖櫃
 for f in test-*.mjs; do node "$f" || exit 1; done
 ```
 
-全套（含核心測試）本機實跑 91/91、合計 46,398 assertions PASS
+全套（含核心測試）本機實跑 91/91、合計 46,404 assertions PASS
 （2026-12-22，逐檔加總口徑）；required `test` gate 以 `find packages/personal-vault
 -name 'test-*.mjs'` 全跑本目錄測試。
