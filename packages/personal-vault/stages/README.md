@@ -1,15 +1,17 @@
-# 個人聖櫃 Personal Vault 階段 F–CH 同步（2026-12-18）
+# 個人聖櫃 Personal Vault 階段 F–CI 同步（2026-12-21 更新）
 
 DingJun 核准開同步 PR（合併逐項核准）。本目錄封裝個人聖櫃本機實作的
-階段 F–CH 機制層與測試，同步進 junaikey repo；A–E 核心 TypeScript 版在
-`../src/personal-vault.ts`（#86 已合併），此處 .mjs 為 F–CH 的執行相依與
+階段 F–CI 機制層與測試，同步進 junaikey repo；A–E 核心 TypeScript 版在
+`../src/personal-vault.ts`（#86 已合併），此處 .mjs 為 F–CI 的執行相依與
 原始實作，metadata only、不含任何密鑰值。
 
 ## 內容
 
-- `personal-vault-stage-{f..z,aa..ch}.mjs`：81 個階段模組（觸發登記／逐項
-  核准／常態週期運轉→存證封印→交付驗證→90 天保存檢視→收尾處置）。
-- `test-personal-vault-stage-*.mjs`：81 個對應測試檔。
+- `personal-vault-stage-{f..z,aa..ci}.mjs`：82 個階段模組（觸發登記／逐項
+  核准／常態週期運轉→存證封印→交付驗證→90 天保存檢視→收尾處置；
+  CI 為十四度週期到期保存檢視執行與收尾紀錄：人類限定、未到期拒檢視
+  （Asia/Taipei 日曆日邊界）、propose-dispose 只登記不刪除）。
+- `test-personal-vault-stage-*.mjs`：82 個對應測試檔。
 - 核心相依 8 檔：`personal-vault.mjs`（五類／萬能標籤）、
   `personal-vault-ai.mjs`（AI 讀＋提案逐項核准）、
   `personal-vault-unlock.mjs`（解鎖閘門）、`personal-vault-tags.mjs`、
@@ -25,11 +27,11 @@ DingJun 核准開同步 PR（合併逐項核准）。本目錄封裝個人聖櫃
   fail-closed；無刪除介面，封存取代刪除；不自動外送。
 - 觸發未發生不預登記、不假造：走通流程僅測試夾具模擬。
 
-## 觸發狀態（2026-12-18）
+## 觸發狀態（2026-12-21）
 
-6 項完成 5：Gemini 建鑰登記、itch.io 定版 GitHub-only、文件 5 筆入櫃、
-證件 4 類型入櫃（零號碼）、ScaleDown 建鑰實跑驗證。剩每週健康首次
-2026-12-21 自動跑。D1 清冊 applied 23 筆。
+觸發 6/6 完成；每週健康首次 2026-12-21 已實跑（清冊 24 筆、到期／
+待建立／待修復皆 0，只 metadata 計數）。真實十四度週期交付與保存
+檢視皆未發生，CI 檢視路徑僅測試夾具模擬，不宣稱已檢視。
 
 ## 測試
 
@@ -37,4 +39,6 @@ DingJun 核准開同步 PR（合併逐項核准）。本目錄封裝個人聖櫃
 for f in test-personal-vault-stage-*.mjs; do node "$f" || exit 1; done
 ```
 
-全套（含核心測試）本機實跑合計 43,646 assertions PASS（2026-12-18）。
+全套（含核心測試）本機實跑 89/89、合計 44,879 assertions PASS
+（2026-12-21）；required `test` gate 以 `find packages/personal-vault
+-name 'test-*.mjs'` 全跑本目錄測試。
