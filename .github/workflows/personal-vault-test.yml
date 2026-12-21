@@ -1,0 +1,27 @@
+name: personal-vault-test
+on:
+  push:
+    paths: ["packages/personal-vault/**", ".github/workflows/personal-vault-test.yml"]
+  pull_request:
+    paths: ["packages/personal-vault/**", ".github/workflows/personal-vault-test.yml"]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run personal-vault stage tests (metadata only, no secrets)
+        run: |
+          fail=0; count=0
+          for t in $(find packages/personal-vault -name 'test-*.mjs' | sort); do
+            count=$((count+1))
+            echo "== $t"
+            timeout 60 node "$t" || fail=$((fail+1))
+          done
+          echo "tests=$count failed=$fail"
+          test "$count" -gt 0 && test "$fail" -eq 0
