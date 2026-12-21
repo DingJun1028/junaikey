@@ -1,8 +1,8 @@
-# 個人聖櫃 Personal Vault 階段 F–CI 同步（2026-12-21 更新）
+# 個人聖櫃 Personal Vault 階段 F–CI＋CI-2 同步（2026-12-22 更新）
 
 DingJun 核准開同步 PR（合併逐項核准）。本目錄封裝個人聖櫃本機實作的
-階段 F–CI 機制層與測試，同步進 junaikey repo；A–E 核心 TypeScript 版在
-`../src/personal-vault.ts`（#86 已合併），此處 .mjs 為 F–CI 的執行相依與
+階段 F–CI＋CI-2 漂移防護機制層與測試，同步進 junaikey repo；A–E 核心 TypeScript 版在
+`../src/personal-vault.ts`（#86 已合併），此處 .mjs 為 F–CI＋CI-2 的執行相依與
 原始實作，metadata only、不含任何密鑰值。
 
 ## 內容
@@ -12,6 +12,12 @@ DingJun 核准開同步 PR（合併逐項核准）。本目錄封裝個人聖櫃
   CI 為十四度週期到期保存檢視執行與收尾紀錄：人類限定、未到期拒檢視
   （Asia/Taipei 日曆日邊界）、propose-dispose 只登記不刪除）。
 - `test-personal-vault-stage-*.mjs`：82 個對應測試檔。
+- `personal-vault-drift-guard.mjs`（CI-2／候選 B）：清冊／健康／文件宣稱
+  多來源計數與日期漂移防護，fail-closed（來源／欄位缺失、非法計數／
+  日期、不明欄位一律報 drift），明細欄位拒絕且不回傳值，不自動修正；
+  `test-personal-vault-drift-guard.mjs` 為合成夾具測試（42 assertions，
+  含 d2d3 舊宣稱漂移重演）。真實三方 metadata 實跑僅本機（PASS、drift
+  0），真實清冊明細與 health 原始資料不進 repo。
 - 核心相依 8 檔：`personal-vault.mjs`（五類／萬能標籤）、
   `personal-vault-ai.mjs`（AI 讀＋提案逐項核准）、
   `personal-vault-unlock.mjs`（解鎖閘門）、`personal-vault-tags.mjs`、
@@ -36,9 +42,9 @@ DingJun 核准開同步 PR（合併逐項核准）。本目錄封裝個人聖櫃
 ## 測試
 
 ```sh
-for f in test-personal-vault-stage-*.mjs; do node "$f" || exit 1; done
+for f in test-*.mjs; do node "$f" || exit 1; done
 ```
 
-全套（含核心測試）本機實跑 89/89、合計 44,891 assertions PASS
-（2026-12-21）；required `test` gate 以 `find packages/personal-vault
+全套（含核心測試）本機實跑 90/90、合計 45,124 assertions PASS
+（2026-12-22，逐檔加總口徑）；required `test` gate 以 `find packages/personal-vault
 -name 'test-*.mjs'` 全跑本目錄測試。
