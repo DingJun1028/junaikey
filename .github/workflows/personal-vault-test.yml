@@ -1,9 +1,9 @@
 name: personal-vault-test
+# Required status check "test" 必須對所有 PR 觸發，不可用 paths 限定，
+# 否則未碰 packages/personal-vault 的 PR 永遠 pending、無法合併（#109 實例）。
 on:
   push:
-    paths: ["packages/personal-vault/**", ".github/workflows/personal-vault-test.yml"]
   pull_request:
-    paths: ["packages/personal-vault/**", ".github/workflows/personal-vault-test.yml"]
 permissions:
   contents: read
 jobs:
