@@ -78,7 +78,7 @@ import { PersonalVaultStageCD } from "./personal-vault-stage-cd.mjs";
 import { PersonalVaultStageCE } from "./personal-vault-stage-ce.mjs";
 import { PersonalVaultStageCF } from "./personal-vault-stage-cf.mjs";
 import { PersonalVaultStageCG, validateStageCGSnapshot } from "./personal-vault-stage-cg.mjs";
-import { PersonalVaultStageCH, validateStageCHSnapshot } from "./personal-vault-stage-ch.mjs";
+import { PersonalVaultStageCH, validateStageCHSnapshot, taipeiDate, taipeiRetentionReviewDue } from "./personal-vault-stage-ch.mjs";
 import { runD1Intake, D1_SKIPPED } from "./personal-vault-d1-intake.mjs";
 import { buildWeeklyReport } from "./personal-vault-health-schedule.mjs";
 let n=0;const ok=(c,m)=>{assert.ok(c,m);n++;};const throws=(f,r,m)=>{assert.throws(f,r,m);n++;};
@@ -1545,6 +1545,11 @@ throws(()=>s.verifyFourteenthDelivery(human,{packageHash:"x"}),/尚未交付/,"�
 ok(s.fourteenthRetentionPlan().status==="not-delivered"&&s.fourteenthRetentionPlan().autoDelete===false,"未交付保存計畫不自動刪除");
 const del14=s.deliverFourteenthEvidence(human,{destinationRef:"vault-archive"});
 ok(del14.status==="fourteenth-delivered-registered"&&del14.autoSent===false&&del14.deleted===false&&del14.secretsTouched===false&&!!del14.packageHash&&!!del14.deliveryHash&&del14.retentionReviewDue>del14.deliveredAt.slice(0,10),"十四度交付登記90天檢視不外送");
+// 首個 90 天到期日錨定 Asia/Taipei 日曆日：台北清晨交付（UTC 仍前一日）
+// 不得以 UTC 日期+90 提前開閘；台北深夜交付同以台北日期起算。
+ok(taipeiDate(new Date("2026-12-21T16:30:00Z"))==="2026-12-22"&&taipeiRetentionReviewDue(new Date("2026-12-21T16:30:00Z"))==="2027-03-22","台北清晨00:30交付到期日以台北日曆日+90（非UTC日期+90的2027-03-21）");
+ok(taipeiDate(new Date("2026-12-21T15:30:00Z"))==="2026-12-21"&&taipeiRetentionReviewDue(new Date("2026-12-21T15:30:00Z"))==="2027-03-21","台北深夜23:30交付到期日以台北日曆日+90");
+ok(del14.retentionReviewDue===taipeiRetentionReviewDue(new Date(del14.deliveredAt)),"十四度交付到期日錨定台北日曆日");
 ok(s.deliverFourteenthEvidence(human,{destinationRef:"other"}).idempotent===true,"十四度交付冪等");
 ok(s.fourteenthDeliveryPlan().canDeliverFourteenth===false&&s.fourteenthDeliveryPlan().canVerifyFourteenthDelivery===true&&s.fourteenthDeliveryPlan().fourteenthRetentionReviewDue===del14.retentionReviewDue,"交付後可驗證");
 throws(()=>s.verifyFourteenthDelivery(ai,{packageHash:del14.packageHash}),/只准人類/,"AI不得驗證十四度交付");
