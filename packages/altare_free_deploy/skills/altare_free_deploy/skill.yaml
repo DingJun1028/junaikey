@@ -1,0 +1,5 @@
+name: "altare_free_deploy"
+title: "Altare Always Free 建置"
+description: "以 Altare Always Free 額度建置與部署專案，含額度查核、超額防護與核准邊界。"
+category: "Work and knowledge"
+include_in_prompt: true

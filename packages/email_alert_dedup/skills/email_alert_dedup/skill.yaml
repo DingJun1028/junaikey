@@ -1,0 +1,30 @@
+name: email_alert_dedup
+title: Deduplicate automated email alerts
+description: Suppress repeat automated alerts with the same root cause during inbox triage and re-alert only when the cause, fix state or required action changes.
+category: Communication
+include_in_prompt: true
+amends:
+  skill: email_management
+  reviewed_revision: aba9e13b30f4de63ceebb1f51201535217ca76b9bd03475f507abe19a4123dc7
+skill_improvement:
+  managed: true
+  status: active
+  evidence_handles:
+  - assistant-msg-01a26330
+  - assistant-msg-fb3ced2b
+  - assistant-msg-5e1a2f51
+  - assistant-msg-f81d431d
+  - assistant-msg-08224846
+  - assistant-msg-ea756d78
+  - assistant-msg-8e9e3762
+  - assistant-msg-4f805f9f
+  - assistant-msg-632ce58a
+  measurement:
+    proxy_metric_id: objective_success_rate
+    success_criterion: Over the window, scheduled inbox triage sends at most one immediate alert per automated root cause, with repeats suppressed into summaries and re-alerts only on a new cause, a pass, or the first post fix result. No alert attributes a cause that logs or local reproduction did not confirm.
+    window_days: 14
+  needs_review: false
+  rationale: The inventory marked email_alert_dedup for review because its email_management base changed from reviewed revision 2e484d0568f0245fe0bbf94767fd5d135d49edc05014d784ffff85b8b8504529 to current revision 0f08e5a6f7bbd9597d039f2adcfe85b9155f8697c80cfbb85010d5f96781f3ec. I read the current base at /opt/muse/skills/email-management/SKILL.md. It still covers mailbox choice, search, triage sorting, drafting, sending and cleanup, but it still has no same root cause grouping, repeat suppression, or pre fix and post fix labeling for automated alerts. The original evidence at assistant-msg-01a26330, assistant-msg-fb3ced2b, assistant-msg-5e1a2f51, assistant-msg-f81d431d, assistant-msg-08224846, assistant-msg-4f805f9f and assistant-msg-632ce58a therefore still supports the amendment, and the unconfirmed cause attribution at assistant-msg-ea756d78 still supports its verification rule. On 2026-12-21 the base changed again to aba9e13b30f4de63ceebb1f51201535217ca76b9bd03475f507abe19a4123dc7. It still has no same root cause grouping or repeat suppression for automated alerts, so the amendment stands unchanged and only the reviewed revision is renewed.
+  review_after: 2027-01-04T18:35:00+00:00
+  reviewed_at: 2026-12-21T18:35:00+00:00
+  run_id: sirun_3e0825666660451aaf23c45dc2c0efba

@@ -1,0 +1,5 @@
+name: "working_copy_git"
+title: "Working Copy iOS Git"
+description: "以 Git remote 為連接層與 Working Copy（iOS Git 用戶端）協作：clone 設定、SSH 金鑰、Auto-Sync、Shortcuts、Files／WebDAV 整合，push 逐項核准。Working Copy 無公開 API 時使用。"
+category: "Developer tools"
+include_in_prompt: true

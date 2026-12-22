@@ -1,0 +1,40 @@
+name: paired_credential_setup
+title: Set up paired API credentials safely
+description: Collect a public token identifier and its secret, a secret embedded in a config snippet, or a secret with lookalike values, without inviting the secret into chat, and recover when a secure card is greyed out or verification rejects the pasted value.
+category: Privacy
+include_in_prompt: true
+amends:
+  skill: custom_connector_setup
+  reviewed_revision: b0c54815a340a99e8eb59eaa7b5133f94ca28272199f4d0e9cffa5186e068fa7
+skill_improvement:
+  managed: true
+  status: active
+  evidence_handles:
+  - message:assistant-msg-c3936c44-bada-7102-6167-cd7db0c1ab43
+  - message:assistant-msg-01a2894c-deb7-768b-8fdc-e820443c84d1
+  - message:95920efa-6f62-4816-9dda-7a3bd09bf98d
+  - message:assistant-msg-01a2894d-2efb-747f-9cd5-bd7d46d186c7
+  - message:2dea8ce9-28fc-4337-8425-42bac7554084
+  - message:c2366220-ed8f-4a6a-893a-d8e03907e910
+  - message:df3246b9-eb3c-4e5c-ab5b-b66c819ded58
+  - message:assistant-msg-b8d69190-b071-6818-ee9d-a5c517321a57
+  - message:assistant-msg-01a2895a-6344-7394-b1e2-4a5642bff8ea
+  - message:assistant-msg-01a291f9-d4a9-706e-9040-00fc3f165864
+  - message:b7a09259-baac-4bd9-9452-6e6a542f67f7
+  - message:assistant-msg-01a291fb-3b97-7d73-b002-648e195adb00
+  - message:assistant-msg-01a297b3-de0b-7c95-90ae-d7c06335f5aa
+  - message:247c3c6d-8ed5-4c6b-9fc8-9dc8d681b0a0
+  - message:assistant-msg-4f7ba0f4-136c-8b74-ddb2-9d869de6ca10
+  - message:8dac1587-e8e4-4629-82cf-05e6f424f0f2
+  - message:c8aa2add-b2f1-4c3b-a92a-9aa0112127ac
+  - message:assistant-msg-65c9bbf5-5d3a-3c42-66bb-bf9cb09ff866
+  - message:assistant-msg-d65a7a39-24ad-194c-6177-8cacef234640
+  measurement:
+    proxy_metric_id: objective_success_rate
+    success_criterion: Over the window, no credential setup invites a secret, an unlabelled token line, or a secret bearing config snippet into chat, warnings name the snippet line that carries the secret, a secret that reaches chat is declared exposed with a revoke and rotate step in the same reply, every request for a public identifier names how to tell it apart from the secret, and a secure card that shows as already added and cannot accept a replacement is answered on the first report with a fresh provider slug or another working route rather than a resend of the same card, the first card names the exact prefix, project and lookalikes the secret is not, a verification rejection with placement confirmed stops new cards until the user confirms the copied prefix and project, and connection is claimed only after a harmless read succeeds.
+    window_days: 14
+  needs_review: false
+  rationale: On 2026-12-18 Asia/Taipei a two line API credential was set up by telling the user the secret belonged on the secure page and the token identifier could be pasted in chat, without naming how the two lines differ (message:assistant-msg-c3936c44-bada-7102-6167-cd7db0c1ab43 and message:assistant-msg-01a2894c-deb7-768b-8fdc-e820443c84d1). The secret line was then pasted into chat and had to be treated as exposed and rotated (message:95920efa-6f62-4816-9dda-7a3bd09bf98d and message:assistant-msg-01a2894d-2efb-747f-9cd5-bd7d46d186c7). The replacement card then showed as already added and greyed out, was resent, and showed the same state again after a screenshot (message:2dea8ce9-28fc-4337-8425-42bac7554084, message:c2366220-ed8f-4a6a-893a-d8e03907e910 and message:df3246b9-eb3c-4e5c-ab5b-b66c819ded58), until a fresh provider slug card accepted the rotated secret and a read verified the connection (message:assistant-msg-b8d69190-b071-6818-ee9d-a5c517321a57 and message:assistant-msg-01a2895a-6344-7394-b1e2-4a5642bff8ea). The base custom connector skill says to use the secure flow instead of asking for a key, client identifier, secret or token in chat, but it does not cover a provider that pairs a public identifier with a secret, how to tell the lines apart, or what an already added card means during rotation. The service connector doc made with the user already records the outcome for that one service, so this amendment carries only the general intake and recovery method, with the fresh slug route as the workaround for a greyed out card. On 2026-12-20 Asia/Taipei the same exposure recurred outside the paired scope. The user was warned not to paste a key into chat (message:assistant-msg-01a291f9-d4a9-706e-9040-00fc3f165864), then pasted a whole MCP config snippet whose Authorization line carried the secret (message:b7a09259-baac-4bd9-9452-6e6a542f67f7), and the reply only redirected to the secure card without declaring the value exposed or asking for rotation (message:assistant-msg-01a291fb-3b97-7d73-b002-648e195adb00). The amendment therefore also covers secrets embedded in config snippets, requires the warning to name the snippet line that carries the secret, and requires an exposed and rotate statement in the same reply when one lands in chat. No secret value is recorded here. On 2026-12-21 Asia/Taipei a single project secret with lookalikes looped through five connector slugs. The first instruction named only service role or secret key without the distinguishing prefix, project, or lookalikes (message:assistant-msg-01a297b3-de0b-7c95-90ae-d7c06335f5aa), the card showed greyed out (message:247c3c6d-8ed5-4c6b-9fc8-9dc8d681b0a0), verification then rejected the stored value as unregistered with placement confirmed (message:assistant-msg-4f7ba0f4-136c-8b74-ddb2-9d869de6ca10), the user had to ask whether it was a token or a secret (message:8dac1587-e8e4-4629-82cf-05e6f424f0f2), a resent slug showed grey again (message:c8aa2add-b2f1-4c3b-a92a-9aa0112127ac), and two more fresh slugs still returned 401 until the loop was named and stopped (message:assistant-msg-65c9bbf5-5d3a-3c42-66bb-bf9cb09ff866) and a correctly identified value verified (message:assistant-msg-d65a7a39-24ad-194c-6177-8cacef234640). The base changed to b0c54815a340a99e8eb59eaa7b5133f94ca28272199f4d0e9cffa5186e068fa7 and still covers only carrying the credential and reconnecting on 401, not telling lookalike values apart or diagnosing a rejected value before another card. The amendment therefore covers lookalike secrets, requires the prefix, project and not-this lookalikes before the first card, and stops new cards after a placement-confirmed rejection until prefix and project are confirmed. No secret value is recorded here.
+  review_after: 2027-01-04T18:35:00+00:00
+  reviewed_at: 2026-12-21T18:35:00+00:00
+  run_id: sirun_1797632913666

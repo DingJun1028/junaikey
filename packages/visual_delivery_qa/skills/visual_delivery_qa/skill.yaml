@@ -1,0 +1,46 @@
+name: visual_delivery_qa
+title: Visual Delivery QA
+description: Inspect every visual slot against its reference, untouched subjects after a point fix, text overlap, fixed chrome, scrollable panels, entry point findability, silent controls, and the primary flow at mobile and desktop sizes before declaring a page, image set, or media kit complete, so blank, mismatched, distorted, obscured, or non-working visuals are caught before delivery.
+category: Creation
+include_in_prompt: true
+skill_improvement:
+  managed: true
+  status: active
+  evidence_handles:
+  - assistant-msg-35289dea
+  - assistant-msg-382ad056
+  - message:10e26906
+  - assistant-msg-b76390d6
+  - message:2175d901
+  - assistant-msg-01a2688f
+  - assistant-msg-2f218470
+  - message:90a8ee7a-3342-42e9-93fe-40a47a442225
+  - message:f2c71fce-746c-4a7a-9062-5df17e9a54e9
+  - message:0c668759-6ffd-400f-96e1-25d7ffec4760
+  - message:68974baf-e96e-4c5f-9da7-002ba2009c3a
+  - message:996fdf02-d035-4ff1-9e1d-0b252bd60b5b
+  - message:74493c09-5f64-4993-9bcf-4a371328c0e6
+  - message:4b698fef-2b60-4777-901a-8d3fd86e3ce2
+  - message:eb9d890c-6760-4158-be71-6ed525c15559
+  - message:e2b3a0e9-9df9-4291-8d02-b6349ff10320
+  - message:87049b29-a8ac-4466-af93-53ec2b9a28e9
+  - message:assistant-msg-7475a8c8-4c33-bff6-3d44-76c4cbcd4d30
+  - message:e42713b7-05bc-4eb8-b671-1d70cd6b5e8b
+  - message:ffc4b4ed-8034-40c2-b7ce-64f294984d05
+  - message:1d805851-c6ac-4532-a9e2-cb494552a14f
+  - message:52a01b0b-c2a8-4cb1-bade-3a040c484a91
+  - message:7cedba69-c906-4ba4-8a44-e7bd60de4488
+  - message:0cac6cec-6701-4685-adae-8c7a484e6efa
+  - message:assistant-msg-523d8eb7-9e13-60a3-04e2-1500bf9de94a
+  - message:e7db14fd-4f8c-40e3-b998-fbc0e6d5e064
+  - message:ff0d8a96-a4a8-49e0-a7ce-8ea3bb492069
+  - message:assistant-msg-01a298fa-7327-79bf-9cc1-6a19d93f19b9
+  measurement:
+    proxy_metric_id: objective_success_rate
+    success_criterion: Over the window, no visual page, image set, or media delivery declared complete is followed by a user found blank slot, wrong crop, aspect distortion, text overlap, obscured or unreachable control, reference likeness or style mismatch, unreadable text over an image, a primary flow that does not advance, a new entry point the user cannot find, a control that gives no visible feedback or error, a batch or generation flow stuck at zero progress, insufficient resolution at the largest or zoomed view, QA annotations left in the delivered image, or untouched subjects resized or shifted by a point fix, and completion reports name the viewports, slot groups, reference comparisons, scroll end and fixed chrome states, and primary flow inspected or still unverified, with QA evidence taken from the actual rendered deliverable rather than a simulated composition or data layer counts.
+    window_days: 14
+  needs_review: false
+  rationale: Earlier deliveries declared complete were followed by user found aspect distortion, blank and legs only cropped cells, repeated text overlap, and a primary action unreachable under fixed chrome, which the first version of this skill addressed with rendered geometry checks across states. On 2026-12-19 Asia/Taipei the defects recurred through mechanisms that wording did not name. A player preview scrim was too light and text competed with the image behind it (message:996fdf02-d035-4ff1-9e1d-0b252bd60b5b), and the player then did not actually play (message:74493c09-5f64-4993-9bcf-4a371328c0e6). A card set declared remade to a supplied reference was still wrong against the attachment (message:4b698fef-2b60-4777-901a-8d3fd86e3ce2 and message:assistant-msg-7475a8c8-4c33-bff6-3d44-76c4cbcd4d30), a character likeness still did not match (message:eb9d890c-6760-4158-be71-6ed525c15559), and after a public upload the user found several occlusions, second row hint options that could not be tapped, and a hero set still entirely wrong against the approved gallery style (message:e2b3a0e9-9df9-4291-8d02-b6349ff10320), then art still wrong again with a direction to use easier correct hero images behind it (message:87049b29-a8ac-4466-af93-53ec2b9a28e9). A proactive recheck the same day also found that an overview image used as completion evidence was a simulated composition masking a real render defect, one invalid style rule disabling the rules after it and inflating card height at mobile width. The skill therefore now requires QA evidence from the actual rendered deliverable rather than simulations or data layer counts, side by side reference comparison per subject before locking or assembling a set with an approved image fallback when regeneration keeps missing, scrim contrast and scroll to end reachability checks, and exercising the primary flow to confirm the state advances. Uploads that were explicitly left awaiting a user device retest are not counted as false completion claims. The gap is the unnamed checks, not blocking work the user chooses to approve unverified. On 2026-12-20 Asia/Taipei, after that update, a hero set fix cycle produced user found defects through mechanisms the wording still did not name. The whole set was too low resolution (message:e42713b7-05bc-4eb8-b671-1d70cd6b5e8b), a centering fix was not at the intended center ratio (message:ffc4b4ed-8034-40c2-b7ce-64f294984d05), QA guide lines reached the user in the delivered image (message:1d805851-c6ac-4532-a9e2-cb494552a14f), two newly fixed subjects came back visibly smaller than their peers (message:52a01b0b-c2a8-4cb1-bade-3a040c484a91), and fixing named subjects quietly shrank many untouched ones (message:7cedba69-c906-4ba4-8a44-e7bd60de4488). The same evening a batch generation flow declared upgraded produced no video and stayed at zero percent (message:0cac6cec-6701-4685-adae-8c7a484e6efa). Fix only the mismatched subjects did not require verifying the untouched ones stayed identical, so the skill now freezes unnamed subjects with a before and after comparison, measures relative size, centering, and frame completeness across the set, keeps QA annotations on a separate copy, checks effective resolution at the largest or zoomed view, and requires one small batch sample to move progress off zero and produce an openable artifact. On 2026-12-21 Asia/Taipei two delivered features failed at the surface the wording did not name. A tag linked remake was declared complete (message:assistant-msg-523d8eb7-9e13-60a3-04e2-1500bf9de94a) and the user then reported they could not see its named entry at all (message:e7db14fd-4f8c-40e3-b998-fbc0e6d5e064), so the flow behind it was never reached. Later the user reported an import narration control that produced no narration and no reaction (message:ff0d8a96-a4a8-49e0-a7ce-8ea3bb492069), and the fix had to require that errors not stay silent (message:assistant-msg-01a298fa-7327-79bf-9cc1-6a19d93f19b9). Exercising the primary flow from inside the feature does not check whether its entry is findable from where the user starts, and a control that does nothing visibly passes a visibility check. The skill therefore checks entry findability and label from the starting screen, names the entry location in the report, and treats a silent no-op control as a defect.
+  review_after: 2027-01-04T18:35:00+00:00
+  reviewed_at: 2026-12-21T18:35:00+00:00
+  run_id: sirun_1797704156149
