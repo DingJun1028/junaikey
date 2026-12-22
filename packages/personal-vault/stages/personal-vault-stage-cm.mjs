@@ -16,7 +16,7 @@ const isHuman=(a)=>a?.type==="human"&&typeof a.id==="string"&&a.id.trim().length
 const FORBIDDEN=/^(password|passwd|secret|token|api[_-]?key|key[_-]?value|credential|id[_-]?number|certificate[_-]?number)$/i;
 // 疑似密鑰值樣式（同 personal-vault.mjs FORBIDDEN_VALUE）：destinationRef 只登記名稱，命中即拒不留存。
 const FORBIDDEN_VALUE=/(sb_secret_|sbp_|ghp_|github_pat_|sk-[A-Za-z0-9]|-----BEGIN [A-Z ]*PRIVATE KEY-----|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.)/;
-const isCalendarDate=(v)=>{if(typeof v!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(v))return false;const[y,m,d]=v.split("-").map(Number);const t=new Date(Date.UTC(y,m-1,d));return t.getUTCFullYear()===y&&t.getUTCMonth()===m-1&&t.getUTCDate()===d;};
+const isCalendarDate=(v)=>{if(typeof v!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(v))return false;const[y,m,d]=v.split("-").map(Number);const t=new Date(0);t.setUTCFullYear(y,m-1,d);return t.getUTCFullYear()===y&&t.getUTCMonth()===m-1&&t.getUTCDate()===d;};
 export class PersonalVaultStageCM{
  #cl;#now;#ledger=[];#seq=0;#fifteenthDelivery=null;#fifteenthVerified=null;
  constructor({stageCL,now=()=>new Date()}={}){
