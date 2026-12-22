@@ -1687,4 +1687,15 @@ const cjSeqRenew=new PersonalVaultStageCJ({stageCI:stubCI("renew-90"),now:makeSe
 cjSeqRenew.executeFourteenthDisposition(human);
 const cycSeq=cjSeqRenew.startFifteenthCycle(human);
 ok(cycSeq.startedDateTaipei==="2026-12-22"&&cycSeq.startedDateTaipei===taipeiDate(new Date(cycSeq.startedAt)),"跨午夜啟動startedAt與startedDateTaipei同源");
+// 處置狀態↔保存決定對應：已核准提案改 decision 拒；狀態與決定不對應拒；
+// keep 對應合法啟動保留（夾具模擬）。
+throws(()=>validateStageCJSnapshot({...snap,status:{...snap.status,fourteenthRetentionDecision:"keep"}}),/不一致/, "CJ快照已核准提案改decision=keep拒");
+throws(()=>validateStageCJSnapshot({...snap,status:{...snap.status,fourteenthDispositionStatus:"fourteenth-kept",fourteenthDisposalApproved:false}}),/不一致/, "CJ快照提議決定配維持狀態拒");
+ok(validateStageCJSnapshot({...snap,status:{...snap.status,fourteenthRetentionDecision:"keep",fourteenthDispositionStatus:"fourteenth-kept",fourteenthDisposalApproved:false,fifteenthCycleStarted:true}}).ok,"CJ快照keep對應十五度啟動合法");
+// 計畫 todayTaipei 同一次觀測：CI 計畫觀測於台北 2026-12-22（未到期），
+// CJ 回傳時鐘已跨台北午夜至 2026-12-23，欄位仍同源不矛盾（夾具模擬）。
+const stubPlanCI={fourteenthRetentionReviewPlan:()=>({stage:"CI",todayTaipei:"2026-12-22",fourteenthRetentionReviewDue:"2026-12-23",fourteenthDueReached:false,fourteenthCloseoutRecorded:false,simulation:null,realFourteenthReviewOccurred:false,next:"fixture-next"})};
+const cjPlanMidnight=new PersonalVaultStageCJ({stageCI:stubPlanCI,now:()=>new Date("2026-12-22T16:00:00.001Z")});
+const planMidnight=cjPlanMidnight.fourteenthCloseoutExecutionPlan();
+ok(planMidnight.stage==="CJ"&&planMidnight.todayTaipei==="2026-12-22"&&planMidnight.fourteenthDueReached===false&&planMidnight.todayTaipei<planMidnight.fourteenthRetentionReviewDue,"跨午夜計畫todayTaipei與到期判定同一次觀測");
 console.log(`test-personal-vault-stage-cj PASS (${n} assertions)`);

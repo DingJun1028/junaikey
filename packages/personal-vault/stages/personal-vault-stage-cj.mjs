@@ -41,7 +41,9 @@ export class PersonalVaultStageCJ{
  get fourteenthDisposalApproved(){return this.#disposalApproval!==null;}
  get fifteenthCycleStarted(){return this.#fifteenth!==null;}
  fourteenthCloseoutExecutionPlan(opts={}){const p=this.#ci.fourteenthRetentionReviewPlan(opts);
-  return{...p,stage:"CJ",timezone:"Asia/Taipei",todayTaipei:taipeiDate(this.#now()),fourteenthDispositionExecuted:this.fourteenthDispositionExecuted,fourteenthDispositionStatus:this.#disposition?.status??null,fourteenthDisposalApproved:this.fourteenthDisposalApproved,fifteenthCycleStarted:this.fifteenthCycleStarted,canExecuteFourteenthDisposition:!!p.fourteenthCloseoutRecorded&&!this.fourteenthDispositionExecuted,canApproveFourteenthDisposal:!!this.#disposition&&this.#disposition.decision==="propose-dispose"&&!this.fourteenthDisposalApproved,canStartFifteenthCycle:this.fourteenthDispositionExecuted&&this.#disposition.decision!=="propose-dispose"&&!this.fifteenthCycleStarted,simulation:p.simulation??null,realFourteenthReviewOccurred:!!p.realFourteenthReviewOccurred,realFourteenthDispositionOccurred:!!this.#disposition&&this.#disposition.simulation===false,triggered:false,proposalCreated:false,autoSent:false,autoDelete:false,deleted:false,secretsTouched:false,
+  // todayTaipei 保留 CI 計畫同一次觀測值，不重算：跨台北午夜時與
+  // fourteenthDueReached 到期判定同源，不回傳互相矛盾的欄位。
+  return{...p,stage:"CJ",timezone:"Asia/Taipei",todayTaipei:p.todayTaipei,fourteenthDispositionExecuted:this.fourteenthDispositionExecuted,fourteenthDispositionStatus:this.#disposition?.status??null,fourteenthDisposalApproved:this.fourteenthDisposalApproved,fifteenthCycleStarted:this.fifteenthCycleStarted,canExecuteFourteenthDisposition:!!p.fourteenthCloseoutRecorded&&!this.fourteenthDispositionExecuted,canApproveFourteenthDisposal:!!this.#disposition&&this.#disposition.decision==="propose-dispose"&&!this.fourteenthDisposalApproved,canStartFifteenthCycle:this.fourteenthDispositionExecuted&&this.#disposition.decision!=="propose-dispose"&&!this.fifteenthCycleStarted,simulation:p.simulation??null,realFourteenthReviewOccurred:!!p.realFourteenthReviewOccurred,realFourteenthDispositionOccurred:!!this.#disposition&&this.#disposition.simulation===false,triggered:false,proposalCreated:false,autoSent:false,autoDelete:false,deleted:false,secretsTouched:false,
   next:this.fifteenthCycleStarted?"十五度週期已啟動（每週健康＋90 天輪換）":this.fourteenthDispositionExecuted?(this.#disposition.decision==="propose-dispose"?"十四度週期提議處置草稿待逐項核准（核准≠刪除，未結案不可啟動十五度）":"人類啟動十五度週期"):p.fourteenthCloseoutRecorded?"人類執行十四度週期收尾處置（續存／維持／提議處置，不自動刪除）":p.next};}
  executeStep(actor,itemId,step,payload={}){if(Array.isArray(itemId))throw new Error("逐項執行，不准批次（fail-closed）");
   try{const out=this.#ci.executeStep(actor,itemId,step,payload);this.#log(actor,"execute",{itemId,step,result:"ok",phase:out.phase});return out;}
@@ -91,6 +93,11 @@ export function validateStageCJSnapshot(snap){const walk=(v,p)=>{if(Array.isArra
  if(snap.status.fifteenthCycleStarted&&(snap.status.fourteenthRetentionDecision==="propose-dispose"||snap.status.fourteenthDispositionStatus==="fourteenth-disposal-proposal-draft"))throw new Error("快照不一致：十四度週期提議處置未結案但十五度週期已啟動");
  // 核准只存在於提議處置草稿：非提議處置（renew-90／keep）不得標已核准。
  if(snap.status.fourteenthDisposalApproved&&snap.status.fourteenthDispositionStatus!=="fourteenth-disposal-proposal-draft")throw new Error("快照不一致：十四度週期處置已核准但處置狀態非提議處置草稿");
+ // 處置狀態↔保存決定對應：已處置時狀態須與決定逐一對應（已核准提案
+ // 改 decision 為 keep／renew-90 仍須拒），執行期不會產生不一致組合。
+ const dispositionStatusByDecision={"renew-90":"fourteenth-renewed-90-scheduled",keep:"fourteenth-kept","propose-dispose":"fourteenth-disposal-proposal-draft"};
+ if(snap.status.fourteenthDispositionExecuted&&dispositionStatusByDecision[snap.status.fourteenthRetentionDecision]!==snap.status.fourteenthDispositionStatus)throw new Error("快照不一致：十四度週期處置狀態與保存決定不對應");
+ if(snap.status.fourteenthDisposalApproved&&snap.status.fourteenthRetentionDecision!=="propose-dispose")throw new Error("快照不一致：十四度週期處置已核准但保存決定非提議處置");
  // simulation 一致性承接 CI：處置 simulation 須與檢視 simulation 相同，
  // 夾具處置不得宣稱真實處置已發生；未處置時 simulation 須為 null。
  if(snap.status.fourteenthDispositionExecuted){
