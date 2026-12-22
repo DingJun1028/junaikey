@@ -1909,5 +1909,6 @@ throws(()=>cm.deliverFifteenthEvidence(human,{destinationRef:"eyJ"+"a".repeat(12
 throws(()=>validateStageCMSnapshot({...snapCM,status:{...snapCM.status,fifteenthRetentionReviewDue:"2027-02-31"}}),/RetentionReviewDue|日曆/,"CM快照日曆無效日期拒");
 throws(()=>validateStageCMSnapshot({...snapCM,status:{...snapCM.status,fifteenthRetentionReviewDue:"2027-13-01"}}),/RetentionReviewDue|日曆/,"CM快照月份越界拒");
 ok(validateStageCMSnapshot({...snapCM,status:{...snapCM.status,fifteenthRetentionReviewDue:"2028-02-29"}}).ok,"CM快照閏日有效通過");
+ok(validateStageCMSnapshot({...snapCM,status:{...snapCM.status,fifteenthRetentionReviewDue:"0050-01-01"}}).ok,"CM快照二位數年份日曆日期通過");
 
 console.log(`test-personal-vault-stage-cm PASS (${n} assertions)`);
