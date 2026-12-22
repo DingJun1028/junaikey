@@ -1,10 +1,10 @@
 ---
 name: omni-vault
-version: 4.1.0
-description: OmniVault 萬能聖櫃 v4.1.0：個人聖櫃五類與萬能標籤，秘密只經 Secure Vault。
+version: 4.2.0
+description: OmniVault 萬能聖櫃 v4.2.0：個人聖櫃五類與萬能標籤，秘密只經 Secure Vault。
 ---
 
-# OmniVault 萬能聖櫃（omni-vault）v4.1.0
+# OmniVault 萬能聖櫃（omni-vault）v4.2.0
 
 建立/融合：2026-12-14，DingJun 核准。由 upnote-secure-link v3.0.0 與 OmniBitwarden 設置融合而成。
 舊路徑相容：`~/workspace/custom-skills/upnote-secure-link/` 保留（SKILL/PLAYBOOKS/helper 不刪），觸發 UpNote 連結時兩者皆可，本檔為正典，衝突以本檔為準。
@@ -55,11 +55,13 @@ description: OmniVault 萬能聖櫃 v4.1.0：個人聖櫃五類與萬能標籤�
 
 ## 加密聖櫃（承 v3）
 
-- 工具：`bin/omni_vault.py`（與舊 `upnote_vault.py` 同格式相容，密文互通）。
-- AES-256-CBC + HMAC-SHA256 encrypt-then-MAC（openssl）；明文只經 stdin/stdout；密文 `~/.upnote-vault/<name>.enc`（0600）、金鑰 `~/.upnote-vault/key`（0600，不進對話/技能/倉庫；金鑰備份放 Bitwarden 安全筆記，與密文備份分離）。
-- 指令全集：`seal/open/list/shred/verify/due/due-within/audit/impact/anomaly/check/backup/restore/selftest`。
-- metadata：name/service/version/updated_at（Asia/Taipei）/rotate_after（預設 90 天）/used_by，不含明文；seal 自動 version+1。
-- 高風險服務（supabase/github/cloudflare/meta/vercel）雙人核准閘門 `VAULT_APPROVALS` 兩名不同；同名重封冷卻 60 分鐘。
+- 工具：`bin/omni_vault.py` v5 為正典一份；`upnote_vault.py` 僅相容入口轉交正典（無加密實作，找不到正典 fail-closed）。
+- 程序內 ChaCha20 + HMAC-SHA256 encrypt-then-MAC、HKDF 派生子金鑰、隨機 salt/nonce、AAD 綁條目名；金鑰永不進 argv/env/log。明文只經 stdin/stdout。
+- 金鑰與密文分離：密文 `~/.omni-vault/<name>.enc`（0600）、主金鑰 `~/.config/omni-vault/key`（0600；金鑰檔在密文目錄內拒絕；金鑰備份放 Bitwarden 安全筆記，與密文備份分離）。
+- 舊格式（`~/.upnote-vault/` AES-256-CBC+HMAC）唯讀相容 open/verify；`migrate <name>` 重封新格式（明文僅程序記憶體、舊檔保留待人工處置）。真實條目遷移與首次解鎖仍逐項核准、DingJun 親手。
+- 指令全集：`seal/open/list/shred/verify/due/due-within/audit/impact/anomaly/check/backup/restore/migrate/selftest`。
+- metadata：name/service/version/updated_at（Asia/Taipei）/rotate_after（預設 90 天）/used_by/format，不含明文；seal 自動 version+1。
+- 核准閘門 fail-closed 不可 env 降級：高風險服務（supabase/github/cloudflare/meta/vercel）雙人核准 `VAULT_APPROVALS` 兩名不同；新條目必宣告 `VAULT_SERVICE`；同名重封冷卻下限 60 分鐘（只能調高，`VAULT_FORCE` 已移除）。
 
 ## 金鑰輪替（承 v3＋Bitwarden 同步）
 
@@ -97,6 +99,7 @@ description: OmniVault 萬能聖櫃 v4.1.0：個人聖櫃五類與萬能標籤�
 - 本技能不授權未核准的寫入、代登入或使用筆記/庫內憑證。
 
 ## 版本紀錄
+- v4.2.0（2026-12-22）：vault 腳本重設計 v5（金鑰不進 argv、金鑰密文分離、閘門不可降級、舊格式唯讀相容+migrate），#120 審查後 DingJun 核准。
 - v4.1.0（2026-12-14）：Supabase 輪換＋Bitwarden 驗證現況入技能組。
 - v4.0.0（2026-12-14）：upnote-secure-link v3 × OmniBitwarden 融合，三層架構，舊路徑相容。
 - v3.0.0 / v2.0.0 / v1：見 upnote-secure-link SKILL.md。
