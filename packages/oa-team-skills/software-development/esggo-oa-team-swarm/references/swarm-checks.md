@@ -3,7 +3,7 @@
 ## Single command
 
 ```bash
-ssh -i ~/.ssh/esggo_original ubuntu@161.118.252.147 "cd /opt/esggo && agents-cli swarm start --agents=30"
+ssh <VPS_SSH_ALIAS> "cd /opt/esggo && agents-cli swarm start --agents=30"
 ```
 
 ## Expected output shape

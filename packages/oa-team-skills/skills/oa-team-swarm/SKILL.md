@@ -118,12 +118,12 @@ GitHub push → GitHub Actions → VPS bootstrap → Docker build → healthchec
 
 ```bash
 # 健康檢查
-curl -sSf http://161.118.252.147:3000/api/health
-curl -sSf http://161.118.252.147:8642/health
+curl -sSf "https://$APP_DOMAIN/api/health"
+curl -sSf "http://$VPS_HOST:8642/health"
 docker compose -f /opt/esggo/vps/docker-compose.yml ps
 
 # 30 agents 啟動
-ssh -i ~/.ssh/esggo_original ubuntu@161.118.252.147 \
+ssh <VPS_SSH_ALIAS> \
   "cd /opt/esggo && agents-cli swarm start --agents=30"
 ```
 
@@ -159,13 +159,13 @@ ssh -i ~/.ssh/esggo_original ubuntu@161.118.252.147 \
 ```bash
 # 1. 檢查
 docker compose -f /opt/esggo/vps/docker-compose.yml ps
-curl -I http://161.118.252.147:3000/api/health
+curl -I "https://$APP_DOMAIN/api/health"
 
 # 2. 重啟
 docker compose -f /opt/esggo/vps/docker-compose.yml restart <service>
 
 # 3. 驗證
-curl -sSf http://161.118.252.147:3000/api/health
+curl -sSf "https://$APP_DOMAIN/api/health"
 ```
 
 ## 7. 監控體系
@@ -208,7 +208,7 @@ python scripts/generate_report.py
 hermes cron run <job_id>
 
 # 3. 啟動 30 agents
-ssh -i ~/.ssh/esggo_original ubuntu@161.118.252.147 \
+ssh <VPS_SSH_ALIAS> \
   "cd /opt/esggo && agents-cli swarm start --agents=30"
 ```
 

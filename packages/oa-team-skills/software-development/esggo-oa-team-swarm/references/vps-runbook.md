@@ -1,12 +1,11 @@
 # VPS Runbook
 
-## Access
+## Access（通用辦法，不記錄具體主機）
 
-- Primary key: `~/.ssh/esggo_original`
-- Alt aliases: `esggo-vps`, `esggo-vps-root`, `esggo-vps-fix`
-- Target: `ubuntu@161.118.252.147`
+- SSH 目標一律走本機 SSH config alias：`ssh <VPS_SSH_ALIAS>`；alias 對應的主機位址、使用者與金鑰只存本機 config／密鑰庫，不寫入文件。
+- 操作前查證：先以雲端供應商主控台或既有 SSH config 確認目標主機身分與位址，再連線；文件中的舊位址一律視為不可信，不得照抄。
+- 健康檢查走 `https://<APP_DOMAIN>/api/health` 佔位，實際域名由部署環境變數注入。
 - Deploy path: `/opt/esggo`
-- Do not use old IP `161.118.248.180` unless the user explicitly reverts.
 
 ## Recovery checks
 
@@ -35,15 +34,12 @@ docker exec esggo-core which curl
 - `DATABASE_URL` must use Supabase session pooler IPv4 endpoint
 - Never commit `.env` or `.env.local`
 
-## Cloudflare/Nginx update sequence
+## DNS/Nginx update sequence（通用辦法）
 
-1. Update Cloudflare A record target to `161.118.252.147`
-2. Update local scripts/docs/search-replace old IP
-3. On VPS: rewrite nginx site configs to new IP, then `sudo nginx -t && sudo systemctl reload nginx`
-
-## OCI retention
-
-- OCI Console -> Networking -> Reserved Public IPs -> assign `161.118.252.147` to keep it across stop/start.
+1. 主機位址變更時，先在供應商主控台確認新位址，再更新 DNS A record 指向新位址（值不寫入文件）。
+2. 搜尋並更新本機 scripts/docs 中任何硬編碼舊位址，改為 SSH alias／環境變數佔位。
+3. On VPS: 更新 nginx site configs 後 `sudo nginx -t && sudo systemctl reload nginx`。
+4. 若供應商提供保留固定公開位址的功能，於主控台綁定，避免 stop/start 後位址漂移。
 
 ## Handoff rule
 

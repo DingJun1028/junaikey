@@ -1,12 +1,10 @@
-# Canonical VPS + agents-cli Notes (CORRECTED 2026-08-07)
+# VPS 通用辦法 + agents-cli Notes
 
-## Canonical VPS IP
-- Use OCI console public IP as source of truth.
-- Current canonical IP: `161.118.248.180`
-- Hostname: `esggo-vps`
-- User: `ubuntu`
+## VPS 存取原則（不記錄具體主機）
+- 主機身分與位址的正典來源：雲端供應商主控台與本機 SSH config；文件不記錄 IP、主機名、使用者或金鑰檔名。
+- 連線一律 `ssh <VPS_SSH_ALIAS>`；操作前先查證 alias 指向的目標，避免連錯主機。
 - Deploy path: `/opt/esggo`
-- `ssh-keygen -y -f $HOME/.ssh/esggo_original` (NOT `~`) to recover the public key from the private.
+- 由私鑰回復公鑰：`ssh-keygen -y -f $HOME/.ssh/<VPS_KEY>`（用 `$HOME` 絕對路徑，勿用 `~`）。
 
 ## ⚠ agents-cli / `swarm start` is a PHANTOM — do not install or invoke it
 Verified 2026-08-07 by real SSH to VPS + `git ls-remote` + clone:
@@ -24,10 +22,10 @@ Verified 2026-08-07 by real SSH to VPS + `git ls-remote` + clone:
 
 ## SSH backend self-lock (critical)
 - `terminal.backend=ssh` set LIVE locks the agent's own `terminal` tool (recovery cmd also fails
-  pre-restart: `getsockname failed`). Keep `backend=local`; drive VPS via `ssh esggo-vps "..."`.
+  pre-restart: `getsockname failed`). Keep `backend=local`; drive VPS via `ssh <VPS_SSH_ALIAS> "..."`.
   The 6 ssh keys are read only after a full Hermes restart — see SKILL.md §2.
 
 ## Common SSH Typo
-- Error: `Could not resolve hostname <IP>ssh`
-- Cause: user typed `ssh ubuntu@161.118.248.180ssh` without spacing.
-- Fix: use exactly `ssh ubuntu@161.118.248.180` or `ssh esggo-vps` from config.
+- Error: `Could not resolve hostname <host>ssh`
+- Cause: `ssh` 與目標黏連未加空格。
+- Fix: 用 SSH config alias：`ssh <VPS_SSH_ALIAS>`，不手打位址。

@@ -105,7 +105,7 @@ CIRCUIT_BREAKER = {
 │                    OA-Team 30 Swarm                         │
 │  ┌─────────────┐  ┌─────────────┐  ┌─────────────────────┐  │
 │  │  本機開發    │  │  VPS 生產    │  │  雲端備援            │  │
-│  │  (Windows)  │  │  (OCI ARM)  │  │  (Cloudflare/GCP)   │  │
+│  │  (Windows)  │  │  (VPS)  │  │  (Cloudflare/GCP)   │  │
 │  ├─────────────┤  ├─────────────┤  ├─────────────────────┤  │
 │  │ uvx direct  │  │ systemd     │  │ Docker Compose      │  │
 │  │ 快速驗證    │  │ Timer 版    │  │ 多實例/遷移/備份    │  │

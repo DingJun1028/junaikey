@@ -7,15 +7,15 @@
 
 | 主機 | 路徑 | 實測結果 | 註記 |
 |------|------|----------|------|
-| esggo.co | `/api/health` | 200 `status:degraded` | payload **巢狀在 `data` 下**；淺層解析會印出誤導的 `status=None` |
-| esggo.co | `/api/healthz` | **503** | 逐項 checks；env 未注入時 database/redis/firebase/ai 全 `warn Missing` |
-| esggo.co | `/health` | 404 | 不存在 |
-| omniagent.esggo.co | `/status` | 200 JSON | **正解**：`version` / `platform` / `uptime` / `active_workers` / `memory_usage` |
-| omniagent.esggo.co | `/health` | 200 `{"status":"healthy"}` | 淺層，資訊量低 |
-| omniagent.esggo.co | `/agents` | 401 | 需 `X-Omni-Token` header |
-| omniagent.esggo.co | `/` `/api/*` `/metrics` `/healthz` | 404（Express `Cannot GET`） | 該服務**只有** `/status` `/health` `/agents` |
-| live.esggo.co | `/healthz` `/` `/stream.html` `/studio.html` | 200 | omni-blueprint-hub v0.6 |
-| memory.esggo.co | `/health` | 200 | TencentDB Memory tunnel |
+| <APP_DOMAIN> | `/api/health` | 200 `status:degraded` | payload **巢狀在 `data` 下**；淺層解析會印出誤導的 `status=None` |
+| <APP_DOMAIN> | `/api/healthz` | **503** | 逐項 checks；env 未注入時 database/redis/firebase/ai 全 `warn Missing` |
+| <APP_DOMAIN> | `/health` | 404 | 不存在 |
+| <AGENT_DOMAIN> | `/status` | 200 JSON | **正解**：`version` / `platform` / `uptime` / `active_workers` / `memory_usage` |
+| <AGENT_DOMAIN> | `/health` | 200 `{"status":"healthy"}` | 淺層，資訊量低 |
+| <AGENT_DOMAIN> | `/agents` | 401 | 需 `X-Omni-Token` header |
+| <AGENT_DOMAIN> | `/` `/api/*` `/metrics` `/healthz` | 404（Express `Cannot GET`） | 該服務**只有** `/status` `/health` `/agents` |
+| <LIVE_DOMAIN> | `/healthz` `/` `/stream.html` `/studio.html` | 200 | omni-blueprint-hub v0.6 |
+| <MEMORY_DOMAIN> | `/health` | 200 | TencentDB Memory tunnel |
 
 判讀口訣：**`/api/health` 看總評、`/api/healthz` 看逐項、`/status` 看蜂群工人數**。
 
@@ -25,7 +25,7 @@
    任何 Python 健康探測都必須帶 UA，否則製造假紅燈：
    ```python
    req = urllib.request.Request(url, headers={
-       "User-Agent": "Mozilla/5.0 (OA-Twins health probe; +https://esggo.co)",
+       "User-Agent": "Mozilla/5.0 (OA-Twins health probe; +https://<APP_DOMAIN>)",
        "Accept": "application/json,*/*",
    })
    with urllib.request.urlopen(req, timeout=8) as r: ...

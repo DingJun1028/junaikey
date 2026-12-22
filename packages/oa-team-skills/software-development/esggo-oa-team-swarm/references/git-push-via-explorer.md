@@ -14,16 +14,25 @@ When `my_server`/terminal is unavailable for a repo operation (e.g., `C:\Project
 - PowerShell `if`/`else` blocks use curly braces `{ }`, NOT semicolons.
 - `$LASTEXITCODE` is the correct variable for native command exit codes in PowerShell.
 - `Out-File -Append -Encoding utf8` for log writes (not `>>` which can have encoding issues).
-- Use `Set-Location` instead of `cd` for path changes.
+- Use `Set-Location` instead of `cd` for path changes, and make it fail-stop: with
+  `$ErrorActionPreference = 'Stop'` (or `-ErrorAction Stop`) a failed `Set-Location`
+  aborts the script instead of silently staying in the wrong directory, where later
+  `git rebase`/`git push` could act on a different repo.
 
 ## Example: Pushfix Script Structure
 
 ```powershell
-$ErrorActionPreference = 'Continue'
+$ErrorActionPreference = 'Stop'
 $log = Join-Path $PSScriptRoot 'pushfix.log'
 "=== Push fix ===" | Out-File $log -Encoding utf8
 
-Set-Location 'C:\Project\esggo-omniauto'
+try {
+    Set-Location 'C:\Project\esggo-omniauto' -ErrorAction Stop
+} catch {
+    "FATAL: Set-Location failed - aborting before any git command" | Out-File $log -Append -Encoding utf8
+    "EXITCODE=1" | Out-File $log -Append -Encoding utf8
+    exit 1
+}
 
 "--- git fetch origin main ---" | Out-File $log -Append -Encoding utf8
 git fetch origin main 2>&1 | Out-File $log -Append -Encoding utf8

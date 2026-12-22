@@ -64,9 +64,7 @@ env -u PYTHONPATH "$CREWAI_PY" main.py "任務描述"
 - 環境有 `NOUS_API_KEY`，但端點不可達。程式碼層已驗證（30 agent + 5 task 組裝成功、LLM 路由正確），只差端點。
 - **CrewAI AMP** 文檔（用戶貼過）是 SaaS 部署，需 `crewai login` + 帳號，與本地原型脫節；`CREWAI_API_KEY` 用途待確認（可能為 AMP login token，非 LLM key）。
 
-## OCI / Oracle（本輪探索，未成功）
-- 現有 `~/.oci/config` 有效（tenancy / region=ap-singapore-1 / key_file / fingerprint 俱全）。安裝 `uv tool install oci-cli --python 3.13`，`oci iam region-subscription list` 回 `READY` 證明連通。
-- 帳號已有 2 台 Always Free ARM A1.Flex（debi-node / esggo-vps = 161.118.248.180），ARM 配額已用滿。
-- 嘗試 `oci compute instance launch --shape VM.Standard.E2.1.Micro`（AMD Always Free，獨立配額）持續回 `CannotParseRequest` 400，經 `--debug` 證明請求體 JSON **完全合法**（無重複欄位、無非法鍵）。推測：該 region 的 AMD Micro Always Free 需透過 **Oracle Cloud 控制台網頁**勾選「Always Free」才能建立，OCI CLI 無法自動標記資格。這**不是腳本錯誤**。
-- 若需申請：收集 AD=`ap-singapore-1-AD-1`、subnet OCID、Oracle Linux 8 image OCID，去 console 勾選 Always Free。不要無限 retry CLI launch（浪費嘗試）。
-- 可用 `bash -n` 驗證 OCI 腳本語法；內聯過長命令會被 agent 硬阻（heredoc/大單行），改用 `.sh` 腳本檔執行。
+## VPS 佈建（通用辦法）
+- 新主機佈建前先於供應商主控台確認配額、規格與免費資格；部分資格僅能經主控台介面勾選，CLI 建立失敗時不要無限 retry。
+- 供應商專屬識別（帳號、區域、子網、映像 ID）只存本機設定／密鑰庫，不寫入文件。
+- 內聯過長命令易被 agent 硬阻（heredoc/大單行），改用 `.sh` 腳本檔執行；可用 `bash -n` 先驗證語法。

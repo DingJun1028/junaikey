@@ -7,14 +7,14 @@ description: >
   soul/best-practice embedding, agent role registration, CI/fixup sweeps,
   cleanup of dumped-env/residual workflows, and goal-first handoff without confirming each step.
   Trigger keywords: OA-Team 30, swarm start --agents=30, /opt/esggo, esggo-core, omniagent-gateway, esggo_vps,
-  soul.md, best-practice awakening, ESGGOCI fixes, dump-env, VPS recovery.
+  soul.md, best-practice awakening, ESG-GO CI fixes, dump-env, VPS recovery.
 version: 1.0.0
 author: Hermes Agent / DingJun1028
 license: MIT
 metadata:
   hermes:
     tags: [esggo, swarm, vps, docker, agents-cli, soul, best-practice, deployment]
-    related_skills: [esggo-vps-toolkit, hermes-usage-best-practices, agent-role-registry, omni-auto, oa-team-soul-canon]
+    related_skills: [vps-toolkit, hermes-usage-best-practices, agent-role-registry, omni-auto, oa-team-soul-canon]
 ---
 
 # ESG-GO OA-Team 30 Swarm Deployment
@@ -51,14 +51,12 @@ from this environment.
 
 ## 2. VPS recovery and access
 
-Stable defaults for this project:
-- Primary key: `~/.ssh/esggo_original`
-- Alternate aliases: `esggo-vps`, `esggo-vps-root`, `esggo-fix`
-- Current VPS IP: `161.118.248.180`
+Generic access rules (no concrete host recorded):
+- SSH target always via local SSH config alias: `ssh <VPS_SSH_ALIAS>`; the alias's address, user, and key live only in local config / secret vault, never in docs.
+- Before operating, verify the target host identity/address from the cloud provider console or existing SSH config; any address remembered from old docs is untrusted — never copy it.
 - Deploy path: `/opt/esggo`
-- Canonical source: OCI console public IP for instance `esggo-vps` overrides any prior memory of `161.118.252.147`.
 
-SSH typo pitfall: if a connection attempt shows `Could not resolve hostname ...ssh`, the user likely concatenated `ssh` to the IP. Verify the host field is exactly `ubuntu@<IP>` with a space.
+SSH typo pitfall: if a connection attempt shows `Could not resolve hostname ...ssh`, the user likely concatenated `ssh` to the IP. Verify the target is exactly the SSH alias with a space before it.
 
 If `ssh` cannot be executed from the agent environment, explicitly state the single command the user
 should run and the exact output shape you need next. Avoid repeating generic step lists.
@@ -66,40 +64,40 @@ should run and the exact output shape you need next. Avoid repeating generic ste
 ### SSH unlock pitfall (2026-08-03 verified): `terminal.ssh_key` is a REQUIRED 6th key
 `scripts/unlock-ssh.py` (in `hermes-memory-tencentdb-windows` skill) writes only 5 config keys
 (backend / ssh_host / ssh_user / ssh_port / cwd) and **omits `terminal.ssh_key`**. After unlock +
-restart, the SSH backend then authenticates via ssh-agent (no key loaded for `~/.ssh/esggo_original`),
+restart, the SSH backend then authenticates via ssh-agent (no key loaded for `~/.ssh/<VPS_KEY>`),
 so connections still fail. Diagnostic signature: the error message CHANGES from
 `SSH environment requires ssh_host and ssh_user` → `SSH connection failed: getsockname failed` once
 config is loaded — that means config took effect and the remaining problem is authentication, not
 network. Fix (user runs in local PowerShell, then restarts Hermes so config reloads at process start):
 ```powershell
-hermes config set terminal.ssh_key "$HOME\.ssh\esggo_original"
+hermes config set terminal.ssh_key "$HOME\.ssh\<VPS_KEY>"
 ```
 Verify: `Get-Content "$env:LOCALAPPDATA\hermes\config.yaml" | Select-String "ssh_key"`.
 Also: `hermes-memory-tencentdb-windows` is user-owned (created_by=None) — do not try to patch it;
 recommend `hermes curator adopt` if edits are needed there.
 
 ### SSH key corruption pitfall (2026-08-04 verified)
-`esggo_original` is the LIVE key trusted by VPS `161.118.248.180`. NEVER run
-`ssh-keygen -t rsa -b 4096 -f ~/.ssh/esggo_original` to "regenerate" it while in use:
+`<VPS_KEY>` is the LIVE key trusted by the VPS. NEVER run
+`ssh-keygen -t rsa -b 4096 -f ~/.ssh/<VPS_KEY>` to "regenerate" it while in use:
 if `~/.ssh` is missing the first attempt fails `No such file or directory`, and a later retry with the
 same path can ZERO/overwrite the private key, breaking VPS trust (lock-out risk). Safe recovery when
-`esggo_original` is damaged but a `.bak` exists:
+`<VPS_KEY>` is damaged but a `.bak` exists:
 1. Restore private key from backup (do NOT regenerate):
    ```powershell
-   Copy-Item -Force ~/.ssh/esggo_original.bak.<timestamp> ~/.ssh/esggo_original
+   Copy-Item -Force ~/.ssh/<VPS_KEY>.bak.<timestamp> ~/.ssh/<VPS_KEY>
    ```
 2. Verify VPS trust restored BEFORE touching anything else:
    ```powershell
-   ssh -i ~/.ssh/esggo_original -o IdentitiesOnly=yes -o BatchMode=yes esggo-vps "echo ORIGINAL_RESTORED_OK"
+   ssh -i ~/.ssh/<VPS_KEY> -o IdentitiesOnly=yes -o BatchMode=yes <VPS_SSH_ALIAS> "echo KEY_RESTORED_OK"
    ```
-   (prints ORIGINAL_RESTORED_OK => safe)
-3. Restore the public key from the private key. Use `$HOME` absolute path — `ssh-keygen -y -f ~/.ssh/esggo_original`
+   (prints KEY_RESTORED_OK => safe)
+3. Restore the public key from the private key. Use `$HOME` absolute path — `ssh-keygen -y -f ~/.ssh/<VPS_KEY>`
    can fail `No such file or directory` under PowerShell `~` resolution quirks even when the file exists:
    ```powershell
-   $key = "$HOME\.ssh\esggo_original"
-   ssh-keygen -y -f $key > "$HOME\.ssh\esggo_original.pub"
+   $key = "$HOME\.ssh\<VPS_KEY>"
+   ssh-keygen -y -f $key > "$HOME\.ssh\<VPS_KEY>.pub"
    ```
-Rule of thumb: if `ssh -i <key> esggo-vps` works, the key is valid — restore from `.bak`, never regenerate.
+Rule of thumb: if `ssh -i <key> <VPS_SSH_ALIAS>` works, the key is valid — restore from `.bak`, never regenerate.
 Note: `hermes config set terminal.ssh_key ...` prints "'terminal.ssh_key' is not a recognized config key,
 saved anyway" — this warning is benign; the key is persisted and read after a full Hermes restart.
 The definitive test is the agent attempting a real SSH connection post-restart, not the warning text.
@@ -114,7 +112,7 @@ Setting `terminal.backend=ssh` in a LIVE session locks the agent's own `terminal
 - The agent CANNOT self-recover in-session: the `terminal` tool now routes through the broken SSH backend first.
 FIX (agent must hand to user — single command):
 - User runs in local PowerShell: `hermes config set terminal.backend local` → unlocks agent terminal immediately.
-- Recommended permanent pattern: keep `terminal.backend=local` and drive the VPS via `ssh esggo-vps "..."`.
+- Recommended permanent pattern: keep `terminal.backend=local` and drive the VPS via `ssh <VPS_SSH_ALIAS> "..."`.
   Local-machine ssh works perfectly; ONLY Hermes's built-in SSH backend is broken on Windows (getsockname).
 - The 6 ssh keys (backend/ssh_host/ssh_user/ssh_port/ssh_key/cwd) stay in config.yaml and are read after the user
   restarts Hermes — that is the ONLY correct verification moment. Do NOT claim SSH backend works until a
@@ -197,13 +195,13 @@ Run cleanup in this priority order unless the user asks for stop:
 1. Remove temporary dump workflows/branches: `dump-env.yml`, `temp-dump-env`
 2. Remove validation-only workflow residue: `reset-db-pw.yml`, `fix-db` workflow remains if deprecated
 3. Confirm `.gitignore` includes `.env` and `.env.local`
-4. Update all scripts/docs from old IP to `161.118.248.180`
+4. Remove any hardcoded host addresses from scripts/docs; replace with SSH alias / env placeholders
 
 ## 8b. Cron hygiene for esggo jobs
 
 When reviewing or normalizing ESG-GO cron jobs:
 - Delete duplicate jobs with identical intent.
-- Update stale IPs/hostnames in prompts to the canonical VPS IP.
+- Remove hardcoded host addresses/hostnames from prompts; use SSH alias / env placeholders.
 - Add OmniTag to every active job prompt:
   - VPS health: `[agent:13][squad:光之羽翼][lifecycle:active][p1][platform:vps][best-practice:awakened]`
   - Docker health: `[agent:14][squad:光之羽翼][lifecycle:active][p2][platform:vps][best-practice:结界]`
@@ -241,7 +239,7 @@ broken DELIVERY chain. Diagnosis pattern (reuse for any "cron ran but I got noth
 3. **Working delivery channel = GitHub Issue**: `gh issue create --repo DingJun1028/esggo` works from
    local cron because `gh` CLI auth is local (keyring), independent of GitHub Actions secrets. This is
    the reliable "tracking letter" substitute — the user gets a GitHub notification per CI failure.
-   Verified: issue #439 (`🐝 OA-TWINS 追蹤: Deploy to Oracle VPS #...`) was auto-created, proving the
+   Verified: issue #439 (`🐝 OA-TWINS 追蹤: Deploy to VPS #...`) was auto-created, proving the
    mechanism runs; the "letter" the user expected was email/Telegram, which the design never wired up.
 
 Rebuild template for the bridge cron (GitHub Issue channel, no external-secret dependency):
@@ -280,7 +278,7 @@ Do NOT claim a deploy succeeded without real output (最佳實踐覺 覺之三).
   git checkout main
   git merge --no-ff <branch> -m "merge: <branch> -> main"   # repeat per branch to merge
   git push origin main
-- VPS canonical IP = `161.118.248.180`; treat any `252.147` reference as stale (also see §2).
+- Never hardcode a VPS address; use the SSH alias and verify the target before operating (see §2).
 
 ## 8c. Push/deploy gotchas for this repo (verified 2026-08-04)
 
@@ -307,7 +305,7 @@ Do NOT claim a deploy succeeded without real output (最佳實踐覺 覺之三).
   git checkout main
   git merge --no-ff <branch> -m "merge: <branch> -> main"   # repeat per branch to merge
   git push origin main
-- VPS canonical IP = `161.118.248.180`; treat any `252.147` reference as stale (also see §2).
+- Never hardcode a VPS address; use the SSH alias and verify the target before operating (see §2).
 
 ### Hermes update & doctor on Windows (added 2026-08-06)
 
@@ -497,7 +495,7 @@ See `references/git-push-via-explorer.md` for the full pattern and verified scri
 
 ## References
 
-See `references/canonical-vps-and-agents-cli.md` for the canonical VPS identity AND the verified
+See `references/canonical-vps-and-agents-cli.md` for the generic VPS access rules AND the verified
 2026-08-07 proof that `agents-cli swarm start --agents=30` is a PHANTOM command (no `agents-cli`
 source ships a `swarm` subcommand — use `delegate_task` instead).
 
@@ -535,52 +533,42 @@ See `references/agent-reach-integration.md` for Agent-Reach perception layer int
 
 See `references/cloudflare-worker-vision-setup.md` for Cloudflare Worker + Qwen3-VL vision model setup for deer-flow, including architecture, file layout, deployment, and OAB integration.
 
-See `references/web-only-daily-report.md` for the **Web-only (SSH-forbidden) daily-report probe** playbook: the verified endpoint map for esggo.co / omniagent.esggo.co / live.esggo.co / memory.esggo.co, the Cloudflare-blocks-urllib-UA false-alarm trap, the OA-Twins `oab/broker.py --self-test` + `oa-twin-health.py` verification ritual, and the git-baseline lint-diff technique for proving a change added zero new violations.
+See `references/web-only-daily-report.md` for the **Web-only (SSH-forbidden) daily-report probe** playbook: the endpoint-map method (domain placeholders), the Cloudflare-blocks-urllib-UA false-alarm trap, the OA-Twins `oab/broker.py --self-test` + `oa-twin-health.py` verification ritual, and the git-baseline lint-diff technique for proving a change added zero new violations.
 
-See `references/crewai-oa-team-30.md` for the CrewAI OA-Team 30 swarm build/run mode: verified `load_crew()` JSON-first constraints (NO `description` in crew.jsonc; agents only standard fields; llm env-driven), `crewai run` `run_crew` failure workaround (`python main.py` / `uv run`), the GitHub Actions path pitfall (workflow MUST be at repo root `.github/workflows/`, not nested), the `CREWAI_API_KEY` secret-injection failure (length=0) blocker, and the OCI Always-Free AMD Micro `CannotParseRequest` 400 (console-UI-only) finding.
+See `references/crewai-oa-team-30.md` for the CrewAI OA-Team 30 swarm build/run mode: verified `load_crew()` JSON-first constraints (NO `description` in crew.jsonc; agents only standard fields; llm env-driven), `crewai run` `run_crew` failure workaround (`python main.py` / `uv run`), the GitHub Actions path pitfall (workflow MUST be at repo root `.github/workflows/`, not nested), the `CREWAI_API_KEY` secret-injection failure (length=0) blocker, and the generic VPS provisioning notes.
 
 See `scripts/verify_oa_team_structure.py` for the no-network structure check (asserts 30 agents / 5 tasks / standard fields / `load_crew` assembles). Run it after any change to `oa-team-crewai/` so the "unverified" reminder is answered with fresh evidence. It does NOT claim LLM inference is verified — that needs a reachable endpoint.
 
 ### Web-only probe quick rules (2026-08-06 verified)
 
-- Endpoints that actually exist: `esggo.co/api/health` (200, payload nested under `data`), `esggo.co/api/healthz` (**503** while env vars are un-injected), `omniagent.esggo.co/status` (the informative one: `active_workers`, `version`), `omniagent.esggo.co/agents` (401, needs `X-Omni-Token`). `omniagent.esggo.co/` `/api/*` `/metrics` `/healthz` are all 404 — stop probing them.
+- Endpoint method: probe `https://<APP_DOMAIN>/api/health` (payload may nest under `data`) and the agent status endpoint `https://<AGENT_DOMAIN>/status`; a 503 on healthz usually means env vars are un-injected, and 404 paths should stop being probed. Actual domains come from deployment env, never hardcoded here.
 - **Python probes MUST send a browser `User-Agent`.** Bare `urllib.request.urlopen(url)` gets **403** from Cloudflare while `curl` on the same URL gets 200 — an un-UA'd health script manufactures false red lights.
 - git-bash `curl -o /dev/null` returning **exit 23** is a local write quirk, not a service outage; `%{http_code}` is still valid.
 - `broker.py --self-test` performs no asserts and always exits 0 — you must eyeball `received: ['health.heartbeat', 'swarm.phase']`. An empty list means OmniTag routing is silently dead.
 - When a monitor's exit 1 points at a genuine 503, that is CORRECT behaviour. Report false-alarms-eliminated and real-anomalies-retained separately (「假警報 N→0、真異常 M 保留」); never report only the total dropping. Keep environment blockers (SSH forbidden, env not injected) distinct from task failure.
 - For `.py` changes in this JS monorepo the relevant gate is `py_compile` + the module's own self-test + a ruff **baseline diff against `git show HEAD:<file>`** — not `pnpm test` (vitest never collects `.py`, and there is no pytest config). Put the baseline copy in a Windows-visible temp path; native `ruff` cannot resolve MSYS `/tmp/...` and answers `E902`.
 
-## 9. VPS OOM recovery & OCI reboot (verified 2026-08-08)
+## 9. Small-VPS OOM recovery & provider-console reboot
 
-The VPS is an **Oracle Always-Free ARM** instance (`161.118.248.180`, region `ap-singapore-1`,
-~2.8G available RAM). Large models OOM it. The single hardest rule:
+On a small-memory VPS (~2.8G available RAM in the recorded case), large models OOM the box.
+The single hardest rule:
 
-**Never load a model larger than ~2GB on the VPS.** `gemma4:e4b` = 9.6GB → OOM-kills the box,
-SSH hangs at "Connection timed out during banner exchange", and the only unlock is an OCI reboot.
-Use `gemma4:e2b` (~1.5GB) or `qwen2.5:3b` (~2GB) on the VPS. Keep `gemma4:latest` (custom modelfile,
-RENDERER gemma4) on the LOCAL Windows Ollama — it is not replayable on VPS.
+**Never load a model larger than ~2GB on a small VPS.** An oversized model OOM-kills the box,
+SSH hangs at "Connection timed out during banner exchange", and the only unlock is a reboot
+from the cloud provider console. Prefer small models (e.g. ~1.5–2GB class) on the VPS; keep
+larger/custom models on the local machine.
 
-### OCI reboot from this environment (when SSH is dead)
-Preferred: user reboots from OCI Console. If the user says "use oci CLI" / "DOING IT", reboot
-programmatically. Verified working path:
-
-- **OCI CLI binary is NOT preinstalled.** Install attempts that FAILED: `pip install oci-cli`
-  (PyPI SSL `UNEXPECTED_EOF_WHILE_READING`), `uv pip install oci-cli` (hermes venv `yaml/_yaml.cp311`
-  access-denied lock), `npm install @oracle/oci-sdk` (404 — package does NOT exist on npm),
-  `npm install oci-sdk` (installs but `require('oci-sdk')` hangs >90s), OCI CLI MSI download (failed).
-- **WORKING path:** call the OCI REST API directly with Python `cryptography` (present in hermes venv).
-  Use a script like `_tmp_vps/oci_reboot.py`: read `C:/Users/dingj/.oci/config` with a MANUAL parser
-  (`cp["DEFAULT"]` / `cp.defaults()` both return EMPTY under git-bash because of CRLF + `/c/` path
-  issues — open the file and split lines instead; use Windows path `C:/Users/...` not `/c/Users/...`).
-  Sign with RSA-SHA256, `Authorization: Signature ... keyId="<tenancy>/<user>/<fingerprint>"`,
-  hit `GET /20160918/instances?compartmentId=<tenancy>` to find the OCID by public IP, then
-  `POST /20160918/instances/<ocid>/actions/instanceAction?action=SOFTRESET`.
-- **Known failure:** if the API returns **401**, the API key's fingerprint is not accepted by OCI
-  console from this side — that is not a code bug, it is a credential/console-registration issue.
-  At that point hand the user the single command (OCI Console → Reboot) and wait.
+### Reboot when SSH is dead（通用辦法）
+- Preferred: reboot from the cloud provider console (instance page → reboot/restart).
+- Provider-specific identifiers and API credentials live only in local config / secret vault,
+  never in docs; do not record instance IDs, regions, or console paths here.
+- If programmatic reboot is authorized, verify the target instance identity in the console
+  first, then use the provider's official CLI/API with locally stored credentials; an auth
+  failure (e.g. 401) is a credential-registration issue, not a code bug — hand the user the
+  single console-reboot step and wait.
 
 ### Cloudflare WAF breaks Python httpx/urllib but NOT curl (verified 2026-08-08)
-When a VPS container must call `gateway.esggo.co` (Cloudflare tunnel), `httpx`/`urllib` get **403
+When a VPS container must call the gateway domain (Cloudflare tunnel), `httpx`/`urllib` get **403
 Forbidden** (TLS fingerprint blocked) while `curl` from the same container gets **200**. Fix: route
 egress through `subprocess` curl, not httpx. Confirmed in the DeerFlow↔OAB bridge (`oab_sync.py`):
 rewrote PUT/DELETE to shell out to `curl`. Also see `references/web-only-daily-report.md`
@@ -589,14 +577,14 @@ rewrote PUT/DELETE to shell out to `curl`. Also see `references/web-only-daily-r
 ## 10. OmniBlueprint Hub + Speech-to-Speech voice-agent integration (verified 2026-08-08)
 
 HUB = `omni-blueprint-hub` at `/opt/esggo/apps/omni-blueprint-hub` (native Node `monitor-server.mjs`,
-pm2 :8787, live.esggo.co via nginx). It does text transcription + multi-lang translation SSE broadcast.
+pm2 :8787, served via nginx). It does text transcription + multi-lang translation SSE broadcast.
 Adding voice: HuggingFace `speech-to-speech` (VAD→STT→LLM→TTS, OpenAI-Realtime-compatible WebSocket
 `ws://host:8765/v1/realtime`). Integration shape:
 - s2s runs on VPS; LLM slot points at local Ollama `gemma4:e2b` (NOT e4b — OOM, see §9).
 - s2s text → HUB `/voice/bridge` endpoint → `/speak` → multi-lang SSE `/stream`.
 - Resource budget on VPS (2.8G): Parakeet STT ~600MB + gemma4:e2b ~1.5GB + TTS ~400MB ≈ 2.6GB (tight).
 - Plan + scripts committed to `esggo-learning-center`: `SPEECH_TO_SPEECH_INTEGRATION.md`,
-  `_tmp_vps/ollama_downgrade.sh`, `_tmp_vps/deploy_voice_agent.sh`, `_tmp_vps/oci_reboot.py`.
+  `_tmp_vps/ollama_downgrade.sh`, `_tmp_vps/deploy_voice_agent.sh`.
 - VPS-affected edits use `python3 - <<'PYEOF'` heredoc into `ssh ... 'python3 -'` (no local file copy
   needed). Node http server routes live in `monitor-server.mjs` `http.createServer` handler.
 
