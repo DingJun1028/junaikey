@@ -1,21 +1,23 @@
-# 個人聖櫃 Personal Vault 階段 F–CK＋CI-2 同步（2026-12-22 更新）
+# 個人聖櫃 Personal Vault 階段 F–CL＋CI-2 同步（2026-12-22 更新）
 
 DingJun 核准開同步 PR（合併逐項核准）。本目錄封裝個人聖櫃本機實作的
-階段 F–CK＋CI-2 漂移防護機制層與測試，同步進 junaikey repo；A–E 核心 TypeScript 版在
-`../src/personal-vault.ts`（#86 已合併），此處 .mjs 為 F–CK＋CI-2 的執行相依與
+階段 F–CL＋CI-2 漂移防護機制層與測試，同步進 junaikey repo；A–E 核心 TypeScript 版在
+`../src/personal-vault.ts`（#86 已合併），此處 .mjs 為 F–CL＋CI-2 的執行相依與
 原始實作，metadata only、不含任何密鑰值。
 
 ## 內容
 
-- `personal-vault-stage-{f..z,aa..ck}.mjs`：84 個階段模組（觸發登記／逐項
+- `personal-vault-stage-{f..z,aa..cl}.mjs`：85 個階段模組（觸發登記／逐項
   核准／常態週期運轉→存證封印→交付驗證→90 天保存檢視→收尾處置；
   CI 為十四度週期到期保存檢視執行與收尾紀錄：人類限定、未到期拒檢視
   （Asia/Taipei 日曆日邊界）、propose-dispose 只登記不刪除；CJ 為十四度
   週期收尾處置執行與十五度週期啟動：處置只產草稿不刪除、逐項核准
   ≠刪除、提議未結案拒啟動十五度；CK 為十五度週期運轉檢視與
   確認書：計畫唯讀、每週運轉異常逐項不自動套用、人類勾選三項且無
-  待處置才檢視收據、檢視後才產確認書）。
-- `test-personal-vault-stage-*.mjs`：84 個對應測試檔。
+  待處置才檢視收據、檢視後才產確認書；CL 為十五度週期存證封印與
+  匯出：計畫唯讀、確認書後才封印綁 archiveHash 冪等、封印後才匯出
+  核對雜湊、不自動外送）。
+- `test-personal-vault-stage-*.mjs`：85 個對應測試檔。
 - `personal-vault-drift-guard.mjs`（CI-2／候選 B）：清冊／健康／文件宣稱
   多來源計數與日期漂移防護，fail-closed（來源／欄位缺失、非法計數／
   日期、不明欄位一律報 drift），明細欄位拒絕且不回傳值，不自動修正；
@@ -41,8 +43,8 @@ DingJun 核准開同步 PR（合併逐項核准）。本目錄封裝個人聖櫃
 
 觸發 6/6 完成；每週健康首次 2026-12-21 已實跑（清冊 24 筆、到期／
 待建立／待修復皆 0，只 metadata 計數）。真實十四度週期交付、保存
-檢視、收尾處置、十五度啟動與十五度運轉皆未發生，CI／CJ／CK 路徑僅
-測試夾具模擬，不宣稱已檢視／已處置／已啟動／已運轉。
+檢視、收尾處置、十五度啟動、十五度運轉、十五度封印與匯出皆未發生，CI／CJ／CK／CL 路徑僅
+測試夾具模擬，不宣稱已檢視／已處置／已啟動／已運轉／已封印／已匯出。
 
 ## 測試
 
@@ -50,6 +52,6 @@ DingJun 核准開同步 PR（合併逐項核准）。本目錄封裝個人聖櫃
 for f in test-*.mjs; do node "$f" || exit 1; done
 ```
 
-全套（含核心測試）本機實跑 92/92、合計 47,733 assertions PASS
+全套（含核心測試）本機實跑 93/93、合計 49,098 assertions PASS
 （2026-12-22，逐檔加總口徑）；required `test` gate 以 `find packages/personal-vault
 -name 'test-*.mjs'` 全跑本目錄測試。
