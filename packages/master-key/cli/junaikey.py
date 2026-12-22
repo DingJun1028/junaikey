@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
-"""JunAiKey CLI（萬能元鑰命令列）v0.1.0。
+"""JunAiKey CLI（萬能元鑰 OmniKey 命令列）v0.2.0。
 
-七鎖對齊：status / learn / vault / note / doctor / version。
+七鎖對齊：status / gaps / learn / vault / note / doctor / version。
+v0.2.0 缺口補齊：最佳實踐鎖自動偵測本機倉、金鑰庫 vault index 產生器
+（allowlist、secret 欄位拒寫）、總司令台本機快照（附時間戳、過期標 stale）。
 設計邊界（fail-closed）：
 - 零依賴（Python 標準庫）、預設無網路呼叫、預設唯讀；
   唯一寫入是明確指令 `learn record`（append-only，與 learn.py 同格式）。
@@ -18,7 +20,8 @@ Exit code：0 成功；1 doctor/status --strict 發現問題；
 - JUNAIKEY_VAULT_DIR      萬能筆記 vault（預設 ~/workspace/obsidian-vault）
 - JUNAIKEY_VAULT_INDEX    OmniVault metadata 索引 JSON（預設 ~/.junaikey/vault-index.json）
 - JUNAIKEY_MEMORY_FILE    記憶庫主檔（預設 ~/MEMORY.md）
-- JUNAIKEY_REPO_DIR       junaikey 倉本機路徑（未設定則最佳實踐鎖標 unknown，不連網）
+- JUNAIKEY_REPO_DIR       junaikey 倉本機路徑（未設定則自動偵測常見路徑，仍不連網）
+- JUNAIKEY_DASHBOARD_SNAPSHOT 總司令台快照 JSON（預設 ~/.junaikey/dashboard-snapshot.json）
 """
 import argparse
 import json
@@ -27,7 +30,13 @@ import sys
 from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta, timezone
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
+# 欄位命名與 OmniKey 空間同源（lock/state/detail、version/ci/connection）。
+SECRET_FIELD_HINTS = ("secret", "password", "passwd", "token", "value",
+                      "private", "credential", "api_key", "apikey")
+REPO_CANDIDATES = ("~/workspace/junaikey", "~/junaikey",
+                   "~/workspace/repos/junaikey", "~/repos/junaikey")
+DASHBOARD_STALE_HOURS = 24
 TAIPEI = timezone(timedelta(hours=8))
 OUTCOMES = ("success", "partial", "fail")
 # 金鑰庫 metadata allowlist：只有這些欄位可輸出，其餘一律丟棄。
@@ -56,6 +65,36 @@ def vault_index_path():
 
 def memory_file():
     return _env("JUNAIKEY_MEMORY_FILE", os.path.expanduser("~/MEMORY.md"))
+
+
+def dashboard_snapshot_path():
+    return _env("JUNAIKEY_DASHBOARD_SNAPSHOT",
+                os.path.join(state_dir(), "dashboard-snapshot.json"))
+
+
+def detect_repo_dir():
+    """最佳實踐鎖：env 優先，常見路徑 fallback；只認 workflow 檔案存在。"""
+    env = os.environ.get("JUNAIKEY_REPO_DIR")
+    candidates = [env] if env else [os.path.expanduser(c) for c in REPO_CANDIDATES]
+    for cand in candidates:
+        wf = os.path.join(cand, ".github", "workflows")
+        if os.path.isfile(os.path.join(wf, "packages-test.yml")):
+            workflows = sorted(f for f in os.listdir(wf) if f.endswith((".yml", ".yaml")))
+            return {"repo_dir": cand, "workflows": workflows,
+                    "source": "env" if env else "autodetect"}
+    return None
+
+
+def load_dashboard_snapshot():
+    path = dashboard_snapshot_path()
+    if not os.path.exists(path):
+        return None
+    with open(path, encoding="utf-8") as f:
+        data = json.load(f)
+    if not isinstance(data, dict) or not all(
+            k in data for k in ("version", "ci", "connection", "fetched_at")):
+        raise ValueError("dashboard snapshot 格式錯誤：需 version/ci/connection/fetched_at")
+    return data
 
 
 def emit(data, as_json, text_lines):
@@ -229,6 +268,52 @@ def cmd_vault(args):
     return 0
 
 
+def build_vault_index(sources):
+    """由 OmniVault metadata 索引來源建本機索引：allowlist 欄位、
+    任一筆含 secret 類欄位即整批拒寫（fail-closed，永不寫入金鑰值）。"""
+    records = []
+    for src in sources:
+        with open(src, encoding="utf-8") as f:
+            data = json.load(f)
+        items = data.get("records", data) if isinstance(data, dict) else data
+        if isinstance(items, dict):
+            items = list(items.values())
+        if not isinstance(items, list):
+            raise ValueError(f"{src} 格式錯誤：預期 list 或 dict")
+        for r in items:
+            if not isinstance(r, dict):
+                continue
+            bad = [k for k in r if any(h in k.lower() for h in SECRET_FIELD_HINTS)]
+            if bad:
+                raise ValueError(f"拒寫：{src} 含 secret 類欄位 {bad}，索引未產生")
+            records.append({k: r.get(k) for k in VAULT_FIELDS if k in r})
+    return {"generated_at": datetime.now(TAIPEI).isoformat(timespec="minutes"),
+            "source": "OmniVault metadata index（allowlist，secret 值永不寫入）",
+            "records": records}
+
+
+def cmd_vault_index(args):
+    sources = args.source or [os.path.expanduser(p) for p in
+                              ("~/.omni-vault/index.json", "~/.upnote-vault/index.json")
+                              if os.path.exists(os.path.expanduser(p))]
+    if not sources:
+        print("錯誤（fail-closed）：找不到 OmniVault metadata 索引來源", file=sys.stderr)
+        return 3
+    try:
+        index = build_vault_index(sources)
+    except (ValueError, json.JSONDecodeError, OSError) as e:
+        print(f"錯誤（fail-closed）：{e}", file=sys.stderr)
+        return 3
+    out = vault_index_path()
+    os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
+    with open(out, "w", encoding="utf-8") as f:
+        json.dump(index, f, ensure_ascii=False, indent=2)
+    emit({"path": out, "total": len(index["records"]), "sources": sources}, args.json,
+         [f"vault index 已產生：{out}（{len(index['records'])} 筆 metadata，"
+          "本機檔不進倉庫、secret 值永不寫入）"])
+    return 0
+
+
 # ---------- 萬能筆記 / 知識庫（note，唯讀統計） ----------
 
 def note_summary():
@@ -270,13 +355,16 @@ def lock_status():
                   "detail": f"vault {note['markdown_total']} 篇 md" if note
                             else f"vault 不存在：{vault_dir()}"})
 
-    repo = os.environ.get("JUNAIKEY_REPO_DIR")
-    if repo and os.path.isfile(os.path.join(repo, ".github/workflows/packages-test.yml")):
+    repo = detect_repo_dir()
+    if repo:
         locks.append({"lock": "最佳實踐", "state": "ok",
-                      "detail": "本機倉 packages-test workflow 存在（CI 真值需回讀 GitHub）"})
+                      "detail": f"本機倉 {repo['repo_dir']}（{repo['source']}）workflow "
+                                f"{'/'.join(repo['workflows'])}；required checks test＋"
+                                "packages-test（CI 真值需回讀 GitHub，不連網宣稱）"})
     else:
         locks.append({"lock": "最佳實踐", "state": "unknown",
-                      "detail": "未設定 JUNAIKEY_REPO_DIR 或 workflow 不存在；預設不連網，不宣稱 CI 狀態"})
+                      "detail": "未偵測到本機倉（設 JUNAIKEY_REPO_DIR 或置於 ~/workspace/junaikey）；"
+                                "預設不連網，不宣稱 CI 狀態"})
 
     mf = memory_file()
     if os.path.isfile(mf):
@@ -315,8 +403,29 @@ def lock_status():
     except ValueError as e:
         locks.append({"lock": "成長", "state": "warn", "detail": str(e)})
 
-    locks.append({"lock": "總司令台", "state": "unknown",
-                  "detail": "Dashboard 為 JS 渲染、預設不連網，渲染真值未驗證，不宣稱正常"})
+    try:
+        snap = load_dashboard_snapshot()
+    except (ValueError, json.JSONDecodeError):
+        snap = "invalid"
+    if snap is None:
+        locks.append({"lock": "總司令台", "state": "unknown",
+                      "detail": f"無本機快照：{dashboard_snapshot_path()}"
+                                "（Dashboard JS 渲染，驗證後寫快照附時間戳）"})
+    elif snap == "invalid":
+        locks.append({"lock": "總司令台", "state": "warn",
+                      "detail": "dashboard 快照格式錯誤（fail-closed）"})
+    else:
+        try:
+            fetched = datetime.fromisoformat(str(snap["fetched_at"]))
+            age_h = (datetime.now(TAIPEI) - fetched).total_seconds() / 3600
+        except ValueError:
+            age_h = None
+        stale = age_h is None or age_h > DASHBOARD_STALE_HOURS
+        locks.append({"lock": "總司令台", "state": "warn" if stale else "ok",
+                      "detail": f"快照 {snap['fetched_at']}（{'stale' if stale else 'fresh'}，"
+                                f"來源 {snap.get('source', '?')}）：version={snap['version']} "
+                                f"ci={snap['ci']} connection={snap['connection']}"
+                                "（快照非即時）"})
 
     locks.append({"lock": "萬能筆記", "state": "ok" if note else "unknown",
                   "detail": f"收件匣 {note['by_top_dir'].get('00-收件匣', 0)} 篇／共 {note['markdown_total']} 篇"
@@ -333,6 +442,36 @@ def cmd_status(args):
     if args.strict and any(i["state"] != "ok" for i in locks):
         return 1
     return 0
+
+
+GAP_FIXES = {
+    "最佳實踐": "將 junaikey 倉置於 ~/workspace/junaikey 或設 JUNAIKEY_REPO_DIR，"
+                "確認 .github/workflows/packages-test.yml 存在後重跑 status",
+    "金鑰庫": "執行 `junaikey vault index` 由 OmniVault metadata 自動建索引"
+              "（allowlist、secret 拒寫），再重跑 status",
+    "總司令台": "驗證 Dashboard 三欄後寫入 ~/.junaikey/dashboard-snapshot.json"
+                "（version/ci/connection/fetched_at/source），24h 後標 stale 需重驗",
+    "知識庫": "確認 JUNAIKEY_VAULT_DIR 指向萬能筆記 vault 後重跑 status",
+    "萬能筆記": "確認 JUNAIKEY_VAULT_DIR 指向萬能筆記 vault 後重跑 status",
+    "記憶庫": "確認 JUNAIKEY_MEMORY_FILE 指向 MEMORY.md 後重跑 status",
+    "成長": "執行 `junaikey learn record` 記帳後重跑 status",
+}
+
+
+def cmd_gaps(args):
+    locks = lock_status()
+    gaps = [{"lock": i["lock"], "state": i["state"], "detail": i["detail"],
+             "fix": GAP_FIXES.get(i["lock"], "重跑 status 複驗")}
+            for i in locks if i["state"] != "ok"]
+    lines = [f"JunAiKey 缺口彙總：{len(gaps)} 項（七鎖 {7 - len(gaps)} ok）"]
+    for g in gaps:
+        lines.append(f"  [{g['state']:>7}] {g['lock']}：{g['detail']}")
+        lines.append(f"           修復：{g['fix']}")
+    if not gaps:
+        lines.append("  無缺口：七鎖全 ok（判定皆有實查證據，非表面轉 ok）")
+    emit({"version": VERSION, "gaps": gaps,
+          "ok_count": 7 - len(gaps)}, args.json, lines)
+    return 1 if gaps else 0
 
 
 # ---------- doctor（環境檢查，fail-closed 明示） ----------
@@ -363,6 +502,20 @@ def doctor_checks():
                                     else "不存在（金鑰庫鎖將標 unknown）")})
     except (ValueError, json.JSONDecodeError) as e:
         checks.append({"check": "vault_index", "ok": False,
+                       "detail": f"格式錯誤：{e}"})
+    repo = detect_repo_dir()
+    checks.append({"check": "repo_dir", "ok": repo is not None,
+                   "detail": f"{repo['repo_dir']}（{repo['source']}，workflow "
+                             f"{'/'.join(repo['workflows'])}）" if repo
+                             else "未偵測到本機倉：設 JUNAIKEY_REPO_DIR 或置於 ~/workspace/junaikey"})
+    try:
+        snap = load_dashboard_snapshot()
+        checks.append({"check": "dashboard_snapshot", "ok": snap is not None,
+                       "detail": f"{dashboard_snapshot_path()} "
+                                 + (f"fetched_at={snap['fetched_at']}" if snap
+                                    else "不存在（總司令台鎖將標 unknown）")})
+    except (ValueError, json.JSONDecodeError) as e:
+        checks.append({"check": "dashboard_snapshot", "ok": False,
                        "detail": f"格式錯誤：{e}"})
     checks.append({"check": "network", "ok": True,
                    "detail": "預設無網路呼叫（設計保證，非連通測試）"})
@@ -417,9 +570,19 @@ def build_parser():
     pt = lsub.add_parser("stats", parents=[common], help="熟練度統計（唯讀）")
     pt.set_defaults(fn=cmd_learn_stats)
 
+    pg = sub.add_parser("gaps", parents=[common],
+                        help="缺口彙總與修復步驟（status→gaps→修復→status 一條龍）")
+    pg.set_defaults(fn=cmd_gaps)
+
     pv = sub.add_parser("vault", parents=[common],
                         help="金鑰庫 metadata 唯讀（筆數/到期，永不輸出金鑰值）")
     pv.set_defaults(fn=cmd_vault)
+    vsub = pv.add_subparsers(dest="vault_cmd")
+    pvi = vsub.add_parser("index", parents=[common],
+                          help="由 OmniVault metadata 建本機索引（allowlist、secret 拒寫）")
+    pvi.add_argument("--source", action="append", default=[],
+                     help="metadata 索引來源（可重複；預設自動偵測 ~/.omni-vault 與 ~/.upnote-vault）")
+    pvi.set_defaults(fn=cmd_vault_index)
 
     pn = sub.add_parser("note", parents=[common], help="萬能筆記 vault 唯讀統計")
     pn.set_defaults(fn=cmd_note)

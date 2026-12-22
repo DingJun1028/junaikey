@@ -59,7 +59,8 @@ def main():
             "JUNAIKEY_VAULT_INDEX": index,
             "JUNAIKEY_MEMORY_FILE": memory,
         })
-        os.environ.pop("JUNAIKEY_REPO_DIR", None)
+        os.environ["JUNAIKEY_REPO_DIR"] = os.path.join(tmp, "no-repo")
+        os.environ["JUNAIKEY_DASHBOARD_SNAPSHOT"] = os.path.join(tmp, "no-snap.json")
 
         # version / help（繁中）
         code, out, _ = run(["version"])
@@ -121,8 +122,8 @@ def main():
         # doctor
         code, out, _ = run(["doctor", "--json"])
         data = json.loads(out)
-        check("doctor 檢查齊全且全 ok exit 0",
-              code == 0 and data["ok"] is True and len(data["checks"]) >= 7)
+        check("doctor 檢查齊全、缺口明示 exit 1（fail-closed 不卡死）",
+              code == 1 and data["ok"] is False and len(data["checks"]) >= 9)
 
         # fail-closed：索引缺失 exit 3、格式錯誤 exit 3
         os.environ["JUNAIKEY_VAULT_INDEX"] = os.path.join(tmp, "missing.json")
@@ -136,6 +137,58 @@ def main():
         check("vault 索引格式錯誤 exit 3", code == 3)
         code, _, _ = run(["doctor"])
         check("doctor 格式錯誤 exit 1", code == 1)
+
+        # v0.2.0：gaps 彙總與修復步驟
+        code, out, _ = run(["gaps", "--json"])
+        g = json.loads(out)
+        check("gaps 列缺口含修復步驟 exit 1",
+              code == 1 and g["ok_count"] < 7 and all(x["fix"] for x in g["gaps"]))
+
+        # v0.2.0：vault index 產生器 allowlist＋secret 拒寫（負向）
+        src = os.path.join(tmp, "src-index.json")
+        with open(src, "w", encoding="utf-8") as f:
+            json.dump({"rec1": {"name": "rec1", "service": "svc",
+                                "rotate_after": "2099-01-01", "used_by": "x"}}, f)
+        built = os.path.join(tmp, "built-index.json")
+        os.environ["JUNAIKEY_VAULT_INDEX"] = built
+        code, out, _ = run(["vault", "index", "--source", src])
+        data = json.load(open(built, encoding="utf-8"))
+        check("vault index 產生 allowlist 索引",
+              code == 0 and data["records"][0]["name"] == "rec1"
+              and "used_by" not in data["records"][0])
+        evil = os.path.join(tmp, "evil.json")
+        with open(evil, "w", encoding="utf-8") as f:
+            json.dump([{"name": "e", "secret": secret_marker}], f)
+        code, out, err = run(["vault", "index", "--source", evil])
+        check("vault index 含 secret 欄位拒寫 exit 3 且不輸出值",
+              code == 3 and secret_marker not in out + err)
+
+        # v0.2.0：repo 自動偵測＋dashboard 快照 fresh/stale
+        repo = os.path.join(tmp, "repo")
+        os.makedirs(os.path.join(repo, ".github", "workflows"))
+        for wf in ("packages-test.yml", "personal-vault-test.yml"):
+            open(os.path.join(repo, ".github", "workflows", wf), "w").close()
+        os.environ["JUNAIKEY_REPO_DIR"] = repo
+        snap = os.path.join(tmp, "snap.json")
+        with open(snap, "w", encoding="utf-8") as f:
+            json.dump({"version": "vX", "ci": "success", "connection": "online",
+                       "fetched_at": "2026-12-22T14:25+08:00", "source": "test"}, f)
+        os.environ["JUNAIKEY_DASHBOARD_SNAPSHOT"] = snap
+        # 快照時間可能已 stale：只驗 state 非 unknown 且含三欄
+        code, out, _ = run(["status", "--json"])
+        locks = {i["lock"]: i for i in json.loads(out)["locks"]}
+        check("最佳實踐偵測 workflow 轉 ok 列 required checks",
+              locks["最佳實踐"]["state"] == "ok" and "packages-test" in locks["最佳實踐"]["detail"])
+        check("總司令台快照含三欄與時間戳",
+              locks["總司令台"]["state"] in ("ok", "warn")
+              and "version=vX" in locks["總司令台"]["detail"])
+        with open(snap, "w", encoding="utf-8") as f:
+            json.dump({"version": "vX", "ci": "success", "connection": "online",
+                       "fetched_at": "2020-01-01T00:00+08:00", "source": "test"}, f)
+        code, out, _ = run(["status", "--json"])
+        locks = {i["lock"]: i for i in json.loads(out)["locks"]}
+        check("總司令台過期快照標 stale warn",
+              locks["總司令台"]["state"] == "warn" and "stale" in locks["總司令台"]["detail"])
 
     print(f"\n{'ALL PASS' if not FAILURES else 'FAILURES: ' + ', '.join(FAILURES)}")
     return 1 if FAILURES else 0
