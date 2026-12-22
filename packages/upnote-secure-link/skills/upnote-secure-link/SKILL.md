@@ -111,3 +111,6 @@ seal v1→v2 版本遞增、rotate_after 計算、list/verify/open 正確、audi
 
 ## 現況（2026-12-14）
 Supabase 外洩已全面輪換完成、新 secret 入聖櫃；正典 omni-vault v4.1.0。
+
+## 補遺（2026-12-22 vault 重設計）
+- `bin/upnote_vault.py` 改為相容入口，轉交正典 `omni-vault/bin/omni_vault.py` v5（金鑰不進 argv、金鑰與密文分離、閘門 fail-closed）；舊格式唯讀相容，`migrate <name>` 重封新格式。衝突以 omni-vault SKILL.md v4.2.0 為準。
