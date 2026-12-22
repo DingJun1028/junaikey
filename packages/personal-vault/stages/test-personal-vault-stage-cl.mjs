@@ -1788,8 +1788,8 @@ throws(()=>cl.exportFifteenthEvidencePackage(human),/未封印/,"封印前拒十
 throws(()=>cl.sealFifteenthArchive(ai),/只准人類/,"AI不得十五度封印（已確認書）");
 const seal15=cl.sealFifteenthArchive(human);
 ok(seal15.status==="fifteenth-sealed"&&!!seal15.archiveHash&&!!seal15.sealHash&&seal15.simulation===true&&seal15.evidenceMode==="fixture-simulation"&&seal15.realSealOccurred===false&&seal15.deleted===false&&seal15.secretsTouched===false&&seal15.timezone==="Asia/Taipei"&&seal15.sealedDateTaipei===taipeiDate(new Date(seal15.sealedAt)),"十五度封印綁archiveHash（夾具模擬，真實封印未發生）");
-ok(Object.keys(seal15).every(k=>["status","sealedAt","sealedDateTaipei","sealedBy","archiveHash","timezone","simulation","evidenceMode","realSealOccurred","deleted","secretsTouched","sealHash"].includes(k)),"封印收據 metadata-only 無密鑰欄位");
-const sealTypesOk=(r)=>["status","sealedAt","sealedDateTaipei","sealedBy","archiveHash","timezone","evidenceMode","sealHash"].every(k=>typeof r[k]==="string"&&r[k].length>0)&&["simulation","realSealOccurred","deleted","secretsTouched"].every(k=>typeof r[k]==="boolean");
+ok(Object.keys(seal15).every(k=>["status","sealedAt","sealedDateTaipei","sealedBy","fifteenthWeeklyRuns","fifteenthCertificateHash","archiveHash","timezone","simulation","evidenceMode","realSealOccurred","deleted","secretsTouched","sealHash"].includes(k)),"封印收據 metadata-only 無密鑰欄位");
+const sealTypesOk=(r)=>["status","sealedAt","sealedDateTaipei","sealedBy","fifteenthCertificateHash","archiveHash","timezone","evidenceMode","sealHash"].every(k=>typeof r[k]==="string"&&r[k].length>0)&&["simulation","realSealOccurred","deleted","secretsTouched"].every(k=>typeof r[k]==="boolean");
 ok(sealTypesOk(seal15)&&!sealTypesOk({...seal15,sealedAt:{nested:"x"}})&&!sealTypesOk({...seal15,simulation:"true"}),"封印收據白名單值型別正確、巢狀/型別錯誤被抓");
 ok(cl.sealFifteenthArchive(human).idempotent===true&&cl.sealFifteenthArchive(human).archiveHash===seal15.archiveHash,"十五度封印冪等同收據不重封");
 ok(cl.fifteenthArchivePlan().canSealFifteenthArchive===false&&cl.fifteenthArchivePlan().canExportFifteenthPackage===true,"封印後可匯出不可重封");
@@ -1797,7 +1797,7 @@ throws(()=>cl.exportFifteenthEvidencePackage(ai),/只准人類/,"AI不得十五�
 throws(()=>cl.exportFifteenthEvidencePackage(human,{expectedArchiveHash:"fixture-wrong-hash"}),/雜湊與封印不符/,"雜湊不符拒十五度匯出");
 const pkg15=cl.exportFifteenthEvidencePackage(human,{expectedArchiveHash:seal15.archiveHash});
 ok(pkg15.status==="fifteenth-evidence-package"&&pkg15.archiveHash===seal15.archiveHash&&pkg15.sealHash===seal15.sealHash&&!!pkg15.packageHash&&pkg15.simulation===true&&pkg15.realExportOccurred===false&&pkg15.applied===false&&pkg15.sent===false&&pkg15.autoSent===false&&pkg15.deleted===false&&pkg15.secretsTouched===false&&pkg15.exportedDateTaipei===taipeiDate(new Date(pkg15.exportedAt)),"十五度匯出核對雜湊不自動外送（夾具模擬，真實匯出未發生）");
-ok(Object.keys(pkg15).every(k=>["status","exportedAt","exportedDateTaipei","exportedBy","archiveHash","sealHash","timezone","simulation","evidenceMode","realExportOccurred","applied","sent","autoSent","deleted","secretsTouched","packageHash"].includes(k)),"匯出收據 metadata-only 無密鑰欄位");
+ok(Object.keys(pkg15).every(k=>["status","exportedAt","exportedDateTaipei","exportedBy","fifteenthWeeklyRuns","fifteenthCertificateHash","archiveHash","sealHash","timezone","simulation","evidenceMode","realExportOccurred","applied","sent","autoSent","deleted","secretsTouched","packageHash"].includes(k)),"匯出收據 metadata-only 無密鑰欄位");
 ok(cl.exportFifteenthEvidencePackage(human).idempotent===true&&cl.exportFifteenthEvidencePackage(human).packageHash===pkg15.packageHash,"十五度匯出冪等同收據");
 throws(()=>cl.exportFifteenthEvidencePackage(human,{expectedArchiveHash:"fixture-wrong-hash"}),/雜湊與封印不符/,"匯出後雜湊不符仍拒");
 ok(cl.status().stage==="CL"&&cl.status().fifteenthSealed===true&&cl.status().fifteenthPackageExported===true&&cl.status().fifteenthArchiveSimulation===true&&cl.status().realFifteenthSealOccurred===false&&cl.status().realFifteenthExportOccurred===false,"CL狀態回十五度封印匯出、真實封印匯出未發生");
@@ -1805,7 +1805,7 @@ throws(()=>cl.executeMany(),/批次/,"CL批次執行拒");
 throws(()=>cl.decideMany(),/批次/,"CL批次處置拒");
 ok(cl.ledger().every(a=>!("payload" in a))&&!JSON.stringify(cl.ledger()).includes("API_KEY=")&&cl.ledger().some(a=>a.action==="seal-fifteenth-archive"&&a.simulation===true),"CL帳本無payload密鑰且模擬明標");
 // 跨台北午夜同源：now 序列跨界，sealed/exported 的 *At 與 *DateTaipei 仍同源。
-const ckSeqCert={fifteenthCycleStarted:true,fifteenthReviewed:true,fifteenthCertificateIssued:true,anomalyDrafts:()=>[],status:()=>({stage:"CK",fifteenthCycleStarted:true,fifteenthReviewed:true,fifteenthCertificateIssued:true,fifteenthWeeklyRuns:1,fifteenthOpsSimulation:true}),fifteenthOpsPlan:()=>({stage:"CK",todayTaipei:"2026-12-22",fifteenthCycleStarted:true,fifteenthReviewed:true,fifteenthCertificateIssued:true,simulation:true,next:"fixture-next"})};
+const ckSeqCert={fifteenthCertificate:()=>({certificateHash:"fixture-cert-hash",fifteenthReviewHash:"fixture-review-hash",fifteenthWeeklyRuns:1}),fifteenthCycleStarted:true,fifteenthReviewed:true,fifteenthCertificateIssued:true,anomalyDrafts:()=>[],status:()=>({stage:"CK",fifteenthCycleStarted:true,fifteenthReviewed:true,fifteenthCertificateIssued:true,fifteenthWeeklyRuns:1,fifteenthOpsSimulation:true}),fifteenthOpsPlan:()=>({stage:"CK",todayTaipei:"2026-12-22",fifteenthCycleStarted:true,fifteenthReviewed:true,fifteenthCertificateIssued:true,simulation:true,next:"fixture-next"})};
 const clSeq=new PersonalVaultStageCL({stageCK:ckSeqCert,now:makeSeqNow()});
 const sealSeq=clSeq.sealFifteenthArchive(human);
 ok(sealSeq.sealedDateTaipei===taipeiDate(new Date(sealSeq.sealedAt)),"跨午夜封印sealedAt與sealedDateTaipei同源");
@@ -1827,4 +1827,12 @@ throws(()=>validateStageCLSnapshot({...snapCL,status:{...snapCL.status,realFifte
 throws(()=>validateStageCLSnapshot({...snapCL,status:{...snapCL.status,fifteenthArchiveSimulation:"true"}}),/Simulation|simulation/,"CL快照封存simulation非布林拒");
 throws(()=>validateStageCLSnapshot({...snapCL,status:{...snapCL.status,fifteenthSealed:"true"}}),/布林/,"CL快照fifteenthSealed非布林拒");
 throws(()=>validateStageCLSnapshot({...snapCL,ledger:[{token:"x"}]}),/禁止欄位/,"CL快照禁止欄位拒");
+// CodeRabbit #125 findings 回歸：物件型 id、確認書後/封印後運轉凍結、封印綁確認書、快照封印計數竄改拒。
+throws(()=>clSeq.sealFifteenthArchive({type:"human",id:{token:"x"}}),/只准人類/,"物件型id拒封印");
+throws(()=>cl.exportFifteenthEvidencePackage({type:"human",id:"  "}),/只准人類/,"空白字串id拒匯出");
+throws(()=>cl.fifteenthWeeklyOps(human),/已封印|凍結/,"封印後拒十五度運轉");
+ok(seal15.fifteenthCertificateHash===cert15.certificateHash&&seal15.fifteenthWeeklyRuns===cert15.fifteenthWeeklyRuns,"封印綁確認書雜湊與確認書計數");
+ok(pkg15.fifteenthCertificateHash===cert15.certificateHash&&pkg15.fifteenthWeeklyRuns===cert15.fifteenthWeeklyRuns,"匯出包綁確認書雜湊與計數");
+throws(()=>validateStageCLSnapshot({...snapCL,status:{...snapCL.status,fifteenthSealedWeeklyRuns:snapCL.status.fifteenthWeeklyRuns+1}}),/封印計數/,"CL快照封印計數竄改拒");
+throws(()=>validateStageCLSnapshot({...snapCL,status:{...snapCL.status,fifteenthSealedCertificateHash:null}}),/確認書雜湊/,"CL快照封印未綁確認書拒");
 console.log(`test-personal-vault-stage-cl PASS (${n} assertions)`);

@@ -10,10 +10,10 @@ import { hashOf } from "./personal-vault-ai.mjs";
 import { validateStageCKSnapshot } from "./personal-vault-stage-ck.mjs";
 import { taipeiDate } from "./personal-vault-stage-ci.mjs";
 const clone=(v)=>JSON.parse(JSON.stringify(v));
-const isHuman=(a)=>a?.type==="human"&&!!a.id;
+const isHuman=(a)=>a?.type==="human"&&typeof a.id==="string"&&a.id.trim().length>0;
 const FORBIDDEN=/^(password|passwd|secret|token|api[_-]?key|key[_-]?value|credential|id[_-]?number|certificate[_-]?number)$/i;
 export class PersonalVaultStageCL{
- #ck;#now;#ledger=[];#seq=0;#fifteenthSeal=null;#fifteenthPackage=null;
+ #ck;#now;#ledger=[];#seq=0;#fifteenthSeal=null;#fifteenthPackage=null;#fifteenthArchive=null;
  constructor({stageCK,now=()=>new Date()}={}){
   if(!stageCK)throw new Error("須注入 PersonalVaultStageCK");
   this.#ck=stageCK;this.#now=now;
@@ -35,7 +35,7 @@ export class PersonalVaultStageCL{
     if(!readonly)this.#log(a[0],name,{result:"ok"});return out;};
   }
  }
- #log(actor,action,detail={}){this.#ledger.push({seq:++this.#seq,at:this.#now().toISOString(),actorType:actor?.type??null,actorId:actor?.id??null,action,...detail});}
+ #log(actor,action,detail={}){this.#ledger.push({seq:++this.#seq,at:this.#now().toISOString(),actorType:actor?.type??null,actorId:typeof actor?.id==="string"?actor.id:null,action,...detail});}
  ledger(){return clone(this.#ledger);}
  get fifteenthSealed(){return this.#fifteenthSeal!==null;}
  get fifteenthPackageExported(){return this.#fifteenthPackage!==null;}
@@ -52,6 +52,9 @@ export class PersonalVaultStageCL{
   catch(e){this.#log(actor,"execute",{itemId,step,result:"denied",reason:e.message.slice(0,120)});throw e;}}
  executeMany(){throw new Error("不准批次執行：逐項核准各自進行（fail-closed）");}
  decideMany(){throw new Error("不准批次處置：異常草稿逐項核准（fail-closed）");}
+ fifteenthWeeklyOps(actor,opts={}){if(this.#fifteenthSeal)throw new Error("十五度週期存證已封印，不可再十五度週期運轉（fail-closed）");
+  if(this.#ck.fifteenthCertificateIssued)throw new Error("十五度週期確認書已產出，運轉計數凍結，不可再十五度週期運轉（fail-closed）");
+  const out=this.#ck.fifteenthWeeklyOps(actor,opts);this.#log(actor,"fifteenthWeeklyOps",{result:"ok"});return out;}
  sealFifteenthArchive(actor){if(!isHuman(actor))throw new Error("十五度週期存證封印只准人類（fail-closed）");
   if(this.#fifteenthSeal)return{...clone(this.#fifteenthSeal),idempotent:true};
   const st=this.#ck.status();
@@ -59,25 +62,36 @@ export class PersonalVaultStageCL{
   if(!st.fifteenthReviewed)throw new Error("十五度週期運轉檢視未完成，不可封印十五度週期存證（fail-closed）");
   if(!st.fifteenthCertificateIssued)throw new Error("十五度週期確認書未產出，不可封印十五度週期存證（fail-closed）");
   const simulation=this.#simulation();
-  const archive={stage:"CL",fifteenthWeeklyRuns:st.fifteenthWeeklyRuns,fifteenthCertificateIssued:true,simulation,deleted:false,secretsTouched:false};
+  // 封印綁定確認書身分與確認書當下計數：取冪等確認書收據核對，
+  // 計數已偏離確認書（確認書後運轉）即拒封印，不封即時計數冒充。
+  const cert=this.#ck.fifteenthCertificate?.(actor);
+  if(typeof cert?.certificateHash!=="string"||!cert.certificateHash||!Number.isInteger(cert.fifteenthWeeklyRuns))throw new Error("十五度週期確認書收據不可核對，不可封印（fail-closed）");
+  if(cert.fifteenthWeeklyRuns!==st.fifteenthWeeklyRuns)throw new Error("十五度週期運轉計數與確認書不符，不可封印（fail-closed）");
+  const archive={stage:"CL",fifteenthWeeklyRuns:cert.fifteenthWeeklyRuns,fifteenthCertificateHash:cert.certificateHash,fifteenthReviewHash:cert.fifteenthReviewHash??null,fifteenthCertificateIssued:true,simulation,deleted:false,secretsTouched:false};
   const at=this.#now(); // 只擷取一次，sealedAt 與 sealedDateTaipei 同源
-  this.#fifteenthSeal={status:"fifteenth-sealed",sealedAt:at.toISOString(),sealedDateTaipei:taipeiDate(at),sealedBy:actor.id,archiveHash:hashOf(archive),timezone:"Asia/Taipei",simulation,evidenceMode:simulation?"fixture-simulation":"real",realSealOccurred:simulation===false,deleted:false,secretsTouched:false};
-  this.#fifteenthSeal.sealHash=hashOf(this.#fifteenthSeal);
-  this.#log(actor,"seal-fifteenth-archive",{result:"sealed",simulation,sealHash:this.#fifteenthSeal.sealHash,archiveHash:this.#fifteenthSeal.archiveHash});
-  return clone(this.#fifteenthSeal);}
+  const seal={status:"fifteenth-sealed",sealedAt:at.toISOString(),sealedDateTaipei:taipeiDate(at),sealedBy:actor.id,fifteenthWeeklyRuns:cert.fifteenthWeeklyRuns,fifteenthCertificateHash:cert.certificateHash,archiveHash:hashOf(archive),timezone:"Asia/Taipei",simulation,evidenceMode:simulation?"fixture-simulation":"real",realSealOccurred:simulation===false,deleted:false,secretsTouched:false};
+  seal.sealHash=hashOf(seal);
+  // log 成功後才賦值：log 拋錯不留半封印狀態，重試可完整重跑。
+  this.#log(actor,"seal-fifteenth-archive",{result:"sealed",simulation,sealHash:seal.sealHash,archiveHash:seal.archiveHash});
+  this.#fifteenthArchive=archive;this.#fifteenthSeal=seal;
+  return clone(seal);}
  exportFifteenthEvidencePackage(actor,{expectedArchiveHash=null}={}){if(!isHuman(actor))throw new Error("十五度週期存證包匯出只准人類（fail-closed）");
   if(!this.#fifteenthSeal)throw new Error("十五度週期存證未封印，不可匯出存證包（fail-closed）");
   if(expectedArchiveHash!==null&&expectedArchiveHash!==this.#fifteenthSeal.archiveHash)throw new Error("存證包雜湊與封印不符，不可匯出（fail-closed）");
+  // 匯出前重算封印當下凍結的 archive 物件雜湊，與封印 archiveHash 核對；
+  // 非恆真守衛：凍結物件被竄改或遺失即拒匯出。
+  if(!this.#fifteenthArchive||hashOf(this.#fifteenthArchive)!==this.#fifteenthSeal.archiveHash)throw new Error("存證包雜湊與封印不符，不可匯出（fail-closed）");
   if(this.#fifteenthPackage)return{...clone(this.#fifteenthPackage),idempotent:true};
   const simulation=this.#fifteenthSeal.simulation;
   const at=this.#now(); // 只擷取一次，exportedAt 與 exportedDateTaipei 同源
-  this.#fifteenthPackage={status:"fifteenth-evidence-package",exportedAt:at.toISOString(),exportedDateTaipei:taipeiDate(at),exportedBy:actor.id,archiveHash:this.#fifteenthSeal.archiveHash,sealHash:this.#fifteenthSeal.sealHash,timezone:"Asia/Taipei",simulation,evidenceMode:simulation?"fixture-simulation":"real",realExportOccurred:simulation===false,applied:false,sent:false,autoSent:false,deleted:false,secretsTouched:false};
-  this.#fifteenthPackage.packageHash=hashOf(this.#fifteenthPackage);
-  if(this.#fifteenthPackage.archiveHash!==this.#fifteenthSeal.archiveHash)throw new Error("存證包雜湊與封印不符（fail-closed）");
-  this.#log(actor,"export-fifteenth-evidence",{result:"exported",simulation,packageHash:this.#fifteenthPackage.packageHash});
-  return clone(this.#fifteenthPackage);}
+  const pkg={status:"fifteenth-evidence-package",exportedAt:at.toISOString(),exportedDateTaipei:taipeiDate(at),exportedBy:actor.id,fifteenthWeeklyRuns:this.#fifteenthSeal.fifteenthWeeklyRuns,fifteenthCertificateHash:this.#fifteenthSeal.fifteenthCertificateHash,archiveHash:this.#fifteenthSeal.archiveHash,sealHash:this.#fifteenthSeal.sealHash,timezone:"Asia/Taipei",simulation,evidenceMode:simulation?"fixture-simulation":"real",realExportOccurred:simulation===false,applied:false,sent:false,autoSent:false,deleted:false,secretsTouched:false};
+  pkg.packageHash=hashOf(pkg);
+  // log 成功後才賦值：log 拋錯不留半匯出狀態。
+  this.#log(actor,"export-fifteenth-evidence",{result:"exported",simulation,packageHash:pkg.packageHash});
+  this.#fifteenthPackage=pkg;
+  return clone(pkg);}
  status(){const a=this.#ck.status();const simulation=this.#fifteenthSeal?.simulation??null;
-  return{...a,stage:"CL",fifteenthSealed:this.fifteenthSealed,fifteenthPackageExported:this.fifteenthPackageExported,fifteenthArchiveSimulation:simulation,realFifteenthSealOccurred:this.fifteenthSealed&&simulation===false,realFifteenthExportOccurred:this.fifteenthPackageExported&&simulation===false,ledgerCount:this.#ledger.length,deleted:false,secretsTouched:false};}
+  return{...a,stage:"CL",fifteenthSealed:this.fifteenthSealed,fifteenthPackageExported:this.fifteenthPackageExported,fifteenthArchiveSimulation:simulation,fifteenthSealedWeeklyRuns:this.#fifteenthSeal?.fifteenthWeeklyRuns??null,fifteenthSealedCertificateHash:this.#fifteenthSeal?.fifteenthCertificateHash??null,realFifteenthSealOccurred:this.fifteenthSealed&&simulation===false,realFifteenthExportOccurred:this.fifteenthPackageExported&&simulation===false,ledgerCount:this.#ledger.length,deleted:false,secretsTouched:false};}
  snapshot(){const status=this.status();const snap={stage:"CL",exportedAt:this.#now().toISOString(),status,ledger:this.ledger(),statusHash:hashOf(status),secretsTouched:false};validateStageCLSnapshot(snap);return snap;}
 }
 export function validateStageCLSnapshot(snap){const walk=(v,p)=>{if(Array.isArray(v))return v.forEach((x,i)=>walk(x,`${p}[${i}]`));if(v&&typeof v==="object")for(const[k,x]of Object.entries(v)){if(FORBIDDEN.test(k))throw new Error(`快照含禁止欄位 ${p}.${k}，拒絕（fail-closed）`);walk(x,`${p}.${k}`);}};
@@ -98,6 +112,13 @@ export function validateStageCLSnapshot(snap){const walk=(v,p)=>{if(Array.isArra
   if(snap.status.fifteenthArchiveSimulation!==null)throw new Error("快照不一致：未封印 fifteenthArchiveSimulation 須為 null");
   if(snap.status.realFifteenthSealOccurred!==false)throw new Error("快照不一致：未封印 realFifteenthSealOccurred 須為 false");
   if(snap.status.realFifteenthExportOccurred!==false)throw new Error("快照不一致：未封印 realFifteenthExportOccurred 須為 false");
+ }
+ if(snap.status.fifteenthSealed){
+  if(!Number.isInteger(snap.status.fifteenthSealedWeeklyRuns)||snap.status.fifteenthSealedWeeklyRuns!==snap.status.fifteenthWeeklyRuns)throw new Error("快照不一致：封印計數與運轉計數不符");
+  if(typeof snap.status.fifteenthSealedCertificateHash!=="string"||!snap.status.fifteenthSealedCertificateHash)throw new Error("快照不一致：已封印須綁確認書雜湊");
+ }else{
+  if(snap.status.fifteenthSealedWeeklyRuns!==null)throw new Error("快照不一致：未封印 fifteenthSealedWeeklyRuns 須為 null");
+  if(snap.status.fifteenthSealedCertificateHash!==null)throw new Error("快照不一致：未封印 fifteenthSealedCertificateHash 須為 null");
  }
  if(snap.status.deleted!==false)throw new Error("快照不一致：deleted 須為 false（不自動刪除）");
  const base=validateStageCKSnapshot({...snap,stage:"CK",status:{...snap.status,stage:"CK"}});
