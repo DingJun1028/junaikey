@@ -1,1 +1,27 @@
-{"dependencies":{"@sinclair/typebox":"^0.34.0"},"description":"JunAiKey master-key 協調層: Hydra 研究證據→evidence-gate→逐項核准+exact GO→personal-vault metadata 登記提案, skill-memory 選配 adapter 未核准只作資料, shell/merge/send/delete 預設拒絕, 密鑰拒入提案, 稽核只記雜湊","devDependencies":{"@types/node":"^22.0.0","typescript":"^5.6.0"},"engines":{"node":">=22.6"},"exports":{".":"./src/master-key.ts"},"name":"@junaikey/master-key","private":true,"scripts":{"test":"node --experimental-strip-types --test tests/master-key.test.ts","typecheck":"tsc --noEmit"},"type":"module","version":"0.1.0"}
+{
+  "dependencies": {
+    "@sinclair/typebox": "^0.34.0"
+  },
+  "description": "JunAiKey master-key 協調層: Hydra 研究證據→evidence-gate→逐項核准+exact GO→personal-vault metadata 登記提案, skill-memory 選配 adapter 未核准只作資料, shell/merge/send/delete 預設拒絕, 密鑰拒入提案, 稽核只記雜湊",
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.6.0"
+  },
+  "engines": {
+    "node": ">=22.6"
+  },
+  "exports": {
+    ".": "./src/master-key.ts"
+  },
+  "name": "@junaikey/master-key",
+  "private": true,
+  "scripts": {
+    "test": "node --experimental-strip-types --test tests/master-key.test.ts && python3 cli/test_junaikey_cli.py",
+    "typecheck": "tsc --noEmit"
+  },
+  "type": "module",
+  "version": "0.2.0",
+  "bin": {
+    "junaikey": "cli/junaikey.py"
+  }
+}
