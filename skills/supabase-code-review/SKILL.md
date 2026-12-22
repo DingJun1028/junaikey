@@ -1,5 +1,6 @@
 ---
 name: supabase-code-review
+version: 2.4.0-junaikey.1
 description: Supabase Postgres & RLS 程式審查（JunAiKey 適配，code-review-debugging-kit 單支安全子集）
 ---
 
