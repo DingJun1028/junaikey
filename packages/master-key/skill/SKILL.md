@@ -1,6 +1,6 @@
 ---
 name: junaikey
-version: 1.3.0
+version: 1.3.1
 description: 萬能元鑰（JunAiKey Master Key）。觸及 JunAiKey／JunAiKey-Dashboard 的任何任務，先旋開七道鎖：知識庫、最佳實踐、記憶庫、金鑰庫、成長、總司令台、萬能筆記；技能用畢以 learn.py 記帳、養熟練度、把驗證過的連續技融合成新技能。觸發詞：/junaikey、萬能元鑰、萬能鑰匙、進 JunAiKey、專案狀態、改版發佈、對話頁、代理、CI、技能紀錄、熟練度、技能融合、學習迴路。
 ---
 
@@ -56,6 +56,10 @@ v1.1.0 的 iSH 路徑（`/var/minis/...`、status.sh、release.sh、check.py）�
 - 完整 24 條見 `references/experience-playbook.md`：七鎖、核准邊界、分流硬停、執行風險檢查放行、PR 逐項合併、fork/分支清理、OmniVault 階段、Space 輪次、CI 根因、Dependabot、正典用字、秘密/假名化、視覺 QA、準備≠發布、ETA＋門選項、里程碑表等。
 - 來源：learn 帳本 71 筆（成功率 0.831、精通）＋ MEMORY 經驗蒸餾；只記模式與邊界，秘密/個資不入技能。
 - 用法：開鑰後先掃手冊對應條目再動手；新教訓先記 learn 帳本，累積後再升版包裝，不即時改正典。
+
+## GitHub expiring user token（2027-01-05 政策，v1.3.1）
+- 2027-01-05 起新註冊 GitHub App／OAuth app 只發 expiring user token（8 小時＋refresh 6 個月，一次性輪替）；既有 app、已發 token、installation token、PAT 不受影響。現有整合盤點零立即影響（2026-12-23 查證）。
+- 新 app 註冊前先過 `references/github-expiring-user-token.md` 檢查清單：SDK refresh 支援（Octokit OAuth app 有缺口）、成對存庫、並發鎖、bad_refresh_token 重授權路徑、`offline_access` 先測。
 
 ## 坑冊（踩過）
 - iSH 時代路徑（`/var/minis/...`、hooks、proxy.py、release.sh）在 Muse 本機全不存在——v1.2.0 已移除，不要照舊技能找檔。
