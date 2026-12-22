@@ -14,6 +14,9 @@ import { addCalendarDays } from "./personal-vault-stage-ch.mjs";
 const clone=(v)=>JSON.parse(JSON.stringify(v));
 const isHuman=(a)=>a?.type==="human"&&typeof a.id==="string"&&a.id.trim().length>0;
 const FORBIDDEN=/^(password|passwd|secret|token|api[_-]?key|key[_-]?value|credential|id[_-]?number|certificate[_-]?number)$/i;
+// 疑似密鑰值樣式（同 personal-vault.mjs FORBIDDEN_VALUE）：destinationRef 只登記名稱，命中即拒不留存。
+const FORBIDDEN_VALUE=/(sb_secret_|sbp_|ghp_|github_pat_|sk-[A-Za-z0-9]|-----BEGIN [A-Z ]*PRIVATE KEY-----|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.)/;
+const isCalendarDate=(v)=>{if(typeof v!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(v))return false;const[y,m,d]=v.split("-").map(Number);const t=new Date(Date.UTC(y,m-1,d));return t.getUTCFullYear()===y&&t.getUTCMonth()===m-1&&t.getUTCDate()===d;};
 export class PersonalVaultStageCM{
  #cl;#now;#ledger=[];#seq=0;#fifteenthDelivery=null;#fifteenthVerified=null;
  constructor({stageCL,now=()=>new Date()}={}){
@@ -52,6 +55,7 @@ export class PersonalVaultStageCM{
  decideMany(){throw new Error("不准批次處置：異常草稿逐項核准（fail-closed）");}
  deliverFifteenthEvidence(actor,{destinationRef}={}){if(!isHuman(actor))throw new Error("十五度週期存證交付登記只准人類（fail-closed）");
   if(typeof destinationRef!=="string"||!destinationRef.trim())throw new Error("交付目的地名稱必填（只登記名稱，不收密鑰值）");
+  if(FORBIDDEN_VALUE.test(destinationRef))throw new Error("交付目的地疑似密鑰值，拒絕登記（只登記名稱，fail-closed）");
   if(this.#fifteenthDelivery)return{...clone(this.#fifteenthDelivery),idempotent:true};
   const st=this.#cl.status();
   if(!st.fifteenthCycleStarted)throw new Error("十五度週期未啟動，不可登記交付（fail-closed）");
@@ -99,7 +103,7 @@ export function validateStageCMSnapshot(snap){const walk=(v,p)=>{if(Array.isArra
   if(snap.status.fifteenthDeliverySimulation!==snap.status.fifteenthArchiveSimulation)throw new Error("快照不一致：交付 simulation 與封存 simulation 不符，夾具不得升級冒充真實交付");
   if(snap.status.realFifteenthDeliveryOccurred!==(snap.status.fifteenthDeliverySimulation===false))throw new Error("快照不一致：simulation 與 realFifteenthDeliveryOccurred 矛盾，夾具不得冒充真實交付");
   if(snap.status.realFifteenthDeliveryVerifiedOccurred!==(snap.status.fifteenthDeliveryVerified&&snap.status.fifteenthDeliverySimulation===false))throw new Error("快照不一致：simulation 與 realFifteenthDeliveryVerifiedOccurred 矛盾，夾具不得冒充真實驗證");
-  if(typeof snap.status.fifteenthRetentionReviewDue!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(snap.status.fifteenthRetentionReviewDue))throw new Error("快照不一致：已交付 fifteenthRetentionReviewDue 須為 YYYY-MM-DD");
+  if(!isCalendarDate(snap.status.fifteenthRetentionReviewDue))throw new Error("快照不一致：已交付 fifteenthRetentionReviewDue 須為有效日曆日期 YYYY-MM-DD");
  }else{
   if(snap.status.fifteenthDeliverySimulation!==null)throw new Error("快照不一致：未交付 fifteenthDeliverySimulation 須為 null");
   if(snap.status.realFifteenthDeliveryOccurred!==false)throw new Error("快照不一致：未交付 realFifteenthDeliveryOccurred 須為 false");
