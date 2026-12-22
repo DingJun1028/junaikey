@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "muse-xkit"
+version = "2.9.1"
+description = "Free, login-free X (Twitter) toolkit for Muse & AI agents: read, search, scrape, thread, media, trends — no account, no cookies, no API key."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.9"
+authors = [{ name = "Jonnyhlkw" }]
+keywords = ["twitter", "x", "mcp", "agent", "scraper", "fxembed", "nitter"]
+classifiers = [
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Topic :: Internet :: WWW/HTTP",
+]
+
+[project.scripts]
+xkit = "xkit:main"
+
+[project.urls]
+Homepage = "https://github.com/Jonnyhlkw/muse-xkit"
+Repository = "https://github.com/Jonnyhlkw/muse-xkit"
+
+# The CLI is a single stdlib-only module at scripts/xkit.py; ship it
+# as a top-level module so `pip install muse-xkit` gives the `xkit`
+# command with zero dependencies. The MCP server (mcp/server.py)
+# stays a repo checkout feature for now.
+[tool.setuptools]
+py-modules = ["xkit"]
+
+[tool.setuptools.package-dir]
+"" = "scripts"
