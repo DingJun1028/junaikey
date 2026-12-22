@@ -1903,5 +1903,11 @@ throws(()=>validateStageCMSnapshot({...snapCM,status:{...snapCM.status,fifteenth
 throws(()=>validateStageCMSnapshot({...snapCM,status:{...snapCM.status,fifteenthDelivered:"true"}}),/布林/,"CM快照fifteenthDelivered非布林拒");
 throws(()=>validateStageCMSnapshot({...snapCM,status:{...snapCM.status,fifteenthRetentionReviewDue:"2027/03/22"}}),/RetentionReviewDue|不一致/,"CM快照保存到期格式拒");
 throws(()=>validateStageCMSnapshot({...snapCM,ledger:[{token:"x"}]}),/禁止欄位/,"CM快照禁止欄位拒");
+// CodeRabbit #128 findings 回歸：destinationRef 疑似密鑰拒、日曆無效日期拒、閏日通過。
+throws(()=>cm.deliverFifteenthEvidence(human,{destinationRef:"ghp_"+"fixture0000"}),/疑似密鑰值/,"destinationRef疑似密鑰前綴拒登記");
+throws(()=>cm.deliverFifteenthEvidence(human,{destinationRef:"eyJ"+"a".repeat(12)+"."+"b".repeat(12)+".sig"}),/疑似密鑰值/,"destinationRef疑似JWT拒登記");
+throws(()=>validateStageCMSnapshot({...snapCM,status:{...snapCM.status,fifteenthRetentionReviewDue:"2027-02-31"}}),/RetentionReviewDue|日曆/,"CM快照日曆無效日期拒");
+throws(()=>validateStageCMSnapshot({...snapCM,status:{...snapCM.status,fifteenthRetentionReviewDue:"2027-13-01"}}),/RetentionReviewDue|日曆/,"CM快照月份越界拒");
+ok(validateStageCMSnapshot({...snapCM,status:{...snapCM.status,fifteenthRetentionReviewDue:"2028-02-29"}}).ok,"CM快照閏日有效通過");
 
 console.log(`test-personal-vault-stage-cm PASS (${n} assertions)`);
