@@ -1,6 +1,6 @@
 ---
 name: junaikey
-version: 1.2.0
+version: 1.3.0
 description: 萬能元鑰（JunAiKey Master Key）。觸及 JunAiKey／JunAiKey-Dashboard 的任何任務，先旋開七道鎖：知識庫、最佳實踐、記憶庫、金鑰庫、成長、總司令台、萬能筆記；技能用畢以 learn.py 記帳、養熟練度、把驗證過的連續技融合成新技能。觸發詞：/junaikey、萬能元鑰、萬能鑰匙、進 JunAiKey、專案狀態、改版發佈、對話頁、代理、CI、技能紀錄、熟練度、技能融合、學習迴路。
 ---
 
@@ -8,7 +8,7 @@ description: 萬能元鑰（JunAiKey Master Key）。觸及 JunAiKey／JunAiKey-
 
 進專案先開七鎖，再動手。
 
-**單一正典宣告（2026-12-21，v1.2.0）**：本檔為萬能元鑰技能唯一正典。
+**單一正典宣告（2026-12-22，v1.3.0）**：本檔為萬能元鑰技能唯一正典；v1.3.0 新增經驗包裝（`references/experience-playbook.md` 24 條），定點更新不重寫正典。
 `SKILL-v2.md`（聖物敘事＋憑證索引段）已吸收進本檔「金鑰庫」鎖，原文歸檔保留、加註 superseded，不再作為依據。
 v1.1.0 的 iSH 路徑（`/var/minis/...`、status.sh、release.sh、check.py）已全數移除——該環境不在 Muse 本機，照舊開鑰會踩空。
 倉庫同步位置：`DingJun1028/junaikey` 的 `packages/master-key/skill/`（與本機同內容；合併逐項核准）。
@@ -51,6 +51,11 @@ v1.1.0 的 iSH 路徑（`/var/minis/...`、status.sh、release.sh、check.py）�
 3. **融合（草稿）**：`fuse --skills junaikey,skill-creator --name my-combo` 只印草稿骨架到 stdout，不落檔；`auto` 未啟用（明標）。草稿先讀再補細節、跑過真任務才升版，不要把自動生成內容直接上架。
 
 驗證：`python3 scripts/test_learn.py`（暫存目錄實跑 record/stats/分級邊界，不碰真實狀態檔）。
+
+## 經驗包裝（v1.3.0）
+- 完整 24 條見 `references/experience-playbook.md`：七鎖、核准邊界、分流硬停、執行風險檢查放行、PR 逐項合併、fork/分支清理、OmniVault 階段、Space 輪次、CI 根因、Dependabot、正典用字、秘密/假名化、視覺 QA、準備≠發布、ETA＋門選項、里程碑表等。
+- 來源：learn 帳本 71 筆（成功率 0.831、精通）＋ MEMORY 經驗蒸餾；只記模式與邊界，秘密/個資不入技能。
+- 用法：開鑰後先掃手冊對應條目再動手；新教訓先記 learn 帳本，累積後再升版包裝，不即時改正典。
 
 ## 坑冊（踩過）
 - iSH 時代路徑（`/var/minis/...`、hooks、proxy.py、release.sh）在 Muse 本機全不存在——v1.2.0 已移除，不要照舊技能找檔。
