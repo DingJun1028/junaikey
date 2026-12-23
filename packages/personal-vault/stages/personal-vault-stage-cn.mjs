@@ -43,7 +43,7 @@ export class PersonalVaultStageCN{
     this[name]=(opts={})=>this.fifteenthRetentionReviewPlan(opts);continue;}
    const readonly=name==="anomalyDrafts"||name.toLowerCase().endsWith("retentionplan");
    this[name]=(...a)=>{const at=readonly?null:this.#now();if(at)at.toISOString();const out=stageCM[name](...a);
-    if(!readonly)this.#log(a[0],name,{result:"ok"},at);return out;};
+    if(!readonly)this.#log(a[0],name,out?.idempotent===true?{result:"idempotent",idempotent:true}:{result:"ok"},at);return out;};
   }
  }
  #log(actor,action,detail={},at=null){const atIso=(at??this.#now()).toISOString();this.#ledger.push({seq:++this.#shared.seq,at:atIso,actorType:actor?.type??null,actorId:typeof actor?.id==="string"?actor.id:null,action,...detail});} // 時間戳先建、seq 後推進，無效 Date 不留缺口（#132 增量-1/5）
@@ -136,13 +136,14 @@ export function validateStageCNSnapshot(snap){const walk=(v,p)=>{if(Array.isArra
  snap.ledger.forEach((e,i)=>{if(e?.seq!==i+1)throw new Error("快照不一致：ledger seq 須連續遞增（fail-closed）");});
  const reviewEntries=snap.ledger.filter(e=>e?.action==="review-fifteenth-retention");
  const closeoutEntries=snap.ledger.filter(e=>e?.action==="fifteenth-closeout-record");
+ const isIsoAt=(v)=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/.test(v)&&!Number.isNaN(Date.parse(v));
  if(snap.status.fifteenthRetentionReviewed){
-  if(!reviewEntries.length)throw new Error("快照不一致：已保存檢視但帳本無檢視條目 who/when（fail-closed）");
-  for(const e of reviewEntries){if(e.decision!==snap.status.fifteenthRetentionDecision)throw new Error("快照不一致：帳本檢視決定與 status 不符（fail-closed）");if(e.simulation!==snap.status.fifteenthRetentionSimulation)throw new Error("快照不一致：帳本檢視 simulation 與 status 不符（fail-closed）");if(typeof e.actorId!=="string"||!e.actorId||typeof e.at!=="string"||!e.at)throw new Error("快照不一致：帳本檢視條目缺 who/when（fail-closed）");}
+  if(reviewEntries.length!==1)throw new Error("快照不一致：已保存檢視帳本檢視條目須恰一筆 who/when（fail-closed）");
+  for(const e of reviewEntries){if(e.decision!==snap.status.fifteenthRetentionDecision)throw new Error("快照不一致：帳本檢視決定與 status 不符（fail-closed）");if(e.simulation!==snap.status.fifteenthRetentionSimulation)throw new Error("快照不一致：帳本檢視 simulation 與 status 不符（fail-closed）");if(e.actorType!=="human"||typeof e.actorId!=="string"||!e.actorId.trim()||!isIsoAt(e.at))throw new Error("快照不一致：帳本檢視條目須人類 who 與有效 ISO when（fail-closed）");}
  }else if(reviewEntries.length)throw new Error("快照不一致：未保存檢視但帳本有檢視條目（fail-closed）");
  if(snap.status.fifteenthCloseoutRecorded){
-  if(!closeoutEntries.length)throw new Error("快照不一致：已收尾但帳本無收尾條目 who/when（fail-closed）");
-  for(const e of closeoutEntries){if(e.simulation!==snap.status.fifteenthRetentionSimulation)throw new Error("快照不一致：帳本收尾 simulation 與 status 不符（fail-closed）");if(typeof e.actorId!=="string"||!e.actorId||typeof e.at!=="string"||!e.at)throw new Error("快照不一致：帳本收尾條目缺 who/when（fail-closed）");}
+  if(closeoutEntries.length!==1)throw new Error("快照不一致：已收尾帳本收尾條目須恰一筆 who/when（fail-closed）");
+  for(const e of closeoutEntries){if(e.simulation!==snap.status.fifteenthRetentionSimulation)throw new Error("快照不一致：帳本收尾 simulation 與 status 不符（fail-closed）");if(e.actorType!=="human"||typeof e.actorId!=="string"||!e.actorId.trim()||!isIsoAt(e.at))throw new Error("快照不一致：帳本收尾條目須人類 who 與有效 ISO when（fail-closed）");}
  }else if(closeoutEntries.length)throw new Error("快照不一致：未收尾但帳本有收尾條目（fail-closed）");
  const base=validateStageCMSnapshot({...snap,stage:"CM",status:{...snap.status,stage:"CM"}});
  return{...base,fifteenthRetentionReviewed:snap.status.fifteenthRetentionReviewed,fifteenthCloseoutRecorded:snap.status.fifteenthCloseoutRecorded,ledgerCount:snap.ledger?.length??0};}

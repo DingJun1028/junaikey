@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { PersonalVaultAI } from "./personal-vault-ai.mjs";
+import { PersonalVaultAI, hashOf } from "./personal-vault-ai.mjs";
 import { PersonalVaultStageG } from "./personal-vault-stage-g.mjs";
 import { PersonalVaultStageI } from "./personal-vault-stage-i.mjs";
 import { PersonalVaultStageJ } from "./personal-vault-stage-j.mjs";
@@ -2037,10 +2037,36 @@ ok(cnB.ledger().some(e=>e.action==="fifteenth-closeout-record"&&e.actorId===huma
 // 3 快照帳本核對：決定/simulation竄改、條目缺失拒（statusHash不變時亦拒）。
 throws(()=>validateStageCNSnapshot({...snapCN,ledger:snapCN.ledger.map(e=>e.action==="review-fifteenth-retention"?{...e,decision:"keep"}:e)}),/帳本檢視決定/,"CN快照帳本決定竄改拒（增量-3）");
 throws(()=>validateStageCNSnapshot({...snapCN,ledger:snapCN.ledger.map(e=>e.action==="review-fifteenth-retention"?{...e,simulation:false}:e)}),/帳本檢視 simulation/,"CN快照帳本simulation竄改拒（增量-3）");
-throws(()=>validateStageCNSnapshot({...snapCN,ledger:snapCN.ledger.map(e=>e.action==="review-fifteenth-retention"?{...e,action:"renamed-fixture"}:e)}),/帳本無檢視條目/,"CN快照檢視條目缺失拒（增量-3）");
+throws(()=>validateStageCNSnapshot({...snapCN,ledger:snapCN.ledger.map(e=>e.action==="review-fifteenth-retention"?{...e,action:"renamed-fixture"}:e)}),/恰一筆/,"CN快照檢視條目缺失拒（增量-3）");
 // 4 CM 日期與時鐘/UTC 分離：CM todayTaipei=2026-12-20、due=2026-12-21，CN時鐘台北12-23/UTC12-22，計畫仍沿用CM觀測未到期。
 const stubSep={...stubVerified("2026-12-21"),fifteenthDeliveryPlan:()=>({stage:"CM",todayTaipei:"2026-12-20",fifteenthDeliveryVerified:true,fifteenthRetentionReviewDue:"2026-12-21",next:"fixture-next"}),fifteenthRetentionPlan:()=>({status:"active",reviewDue:"2026-12-21",autoDelete:false})};
 const cnSep=new PersonalVaultStageCN({stageCM:stubSep,now:()=>new Date("2026-12-22T16:00:00.001Z")});
 ok(cnSep.fifteenthRetentionReviewPlan().todayTaipei==="2026-12-20"&&cnSep.fifteenthRetentionReviewPlan().fifteenthDueReached===false&&cnSep.fifteenthRetentionReviewPlan().canReviewFifteenthRetention===false,"CM日期與時鐘/UTC分離仍沿用CM todayTaipei（增量-4）");
+
+// CodeRabbit #132 新 findings 回歸（夾具模擬）。
+// 1 冪等收據透傳帳本標記 idempotent，不冒充原始成功。
+const stubIdem={...stubVerified("2026-12-22"),deliverFifteenthEvidence:()=>({status:"fixture-delivered",idempotent:true}),verifyFifteenthDelivery:()=>({status:"fixture-verified",idempotent:true})};
+const cnIdem=new PersonalVaultStageCN({stageCM:stubIdem,now:()=>new Date("2026-12-22T16:00:00.001Z")});
+cnIdem.deliverFifteenthEvidence(human,{destinationRef:"fixture-dest"});
+cnIdem.verifyFifteenthDelivery(human,{packageHash:"fixture-hash"});
+ok(cnIdem.ledger().length===2&&cnIdem.ledger().every(e=>e.result==="idempotent"&&e.idempotent===true),"冪等收據透傳帳本標記idempotent（新-1）");
+// 2/3/4 快照 at 有效 ISO、actorType human、檢視/收尾條目恰一筆。
+throws(()=>validateStageCNSnapshot({...snapCN,ledger:snapCN.ledger.map(e=>e.action==="review-fifteenth-retention"?{...e,at:"not-a-date"}:e)}),/ISO/,"CN快照檢視at無效ISO拒（新-2）");
+throws(()=>validateStageCNSnapshot({...snapCN,ledger:snapCN.ledger.map(e=>e.action==="fifteenth-closeout-record"?{...e,at:"2026-13-40T99:99:99Z"}:e)}),/ISO/,"CN快照收尾at無效ISO拒（新-2）");
+throws(()=>validateStageCNSnapshot({...snapCN,ledger:snapCN.ledger.map(e=>e.action==="review-fifteenth-retention"?{...e,actorType:"agent"}:e)}),/人類/,"CN快照檢視actorType非human拒（新-3）");
+throws(()=>validateStageCNSnapshot({...snapCN,ledger:snapCN.ledger.map(e=>e.action==="fifteenth-closeout-record"?{...e,actorType:null}:e)}),/人類/,"CN快照收尾actorType非human拒（新-3）");
+const dupReview=[...snapCN.ledger,{...snapCN.ledger.find(e=>e.action==="review-fifteenth-retention"),seq:snapCN.ledger.length+1}];
+const dupReviewStatus={...snapCN.status,ledgerCount:dupReview.length};
+throws(()=>validateStageCNSnapshot({...snapCN,status:dupReviewStatus,statusHash:hashOf(dupReviewStatus),ledger:dupReview}),/恰一筆/,"CN快照兩筆檢視條目拒（新-4）");
+const dupCloseout=[...snapCN.ledger,{...snapCN.ledger.find(e=>e.action==="fifteenth-closeout-record"),seq:snapCN.ledger.length+1}];
+const dupCloseoutStatus={...snapCN.status,ledgerCount:dupCloseout.length};
+throws(()=>validateStageCNSnapshot({...snapCN,status:dupCloseoutStatus,statusHash:hashOf(dupCloseoutStatus),ledger:dupCloseout}),/恰一筆/,"CN快照兩筆收尾條目拒（新-4）");
+// 5 CM executeStep 拋錯後 denied 入帳、seq 連續，後續檢視 seq 接續。
+const stubThrow={...stubVerified("2026-12-22"),executeStep:()=>{throw new Error("fixture cm denied");}};
+const cnThrow=new PersonalVaultStageCN({stageCM:stubThrow,now:()=>new Date("2026-12-22T16:00:00.001Z")});
+throws(()=>cnThrow.executeStep(human,"fixture-item","fixture-step"),/fixture cm denied/,"CM拋錯透傳（新-5）");
+ok(cnThrow.ledger().length===1&&cnThrow.ledger()[0].seq===1&&cnThrow.ledger()[0].result==="denied","CM拋錯denied入帳seq=1（新-5）");
+cnThrow.reviewFifteenthRetention(human,{decision:"keep"});
+ok(cnThrow.ledger().every((e,i)=>e.seq===i+1)&&cnThrow.ledger()[1].action==="review-fifteenth-retention","CM拋錯後seq連續接續（新-5）");
 
 console.log(`test-personal-vault-stage-cn PASS (${n} assertions)`);
