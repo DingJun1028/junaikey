@@ -1,7 +1,7 @@
 ---
 name: visual_delivery_qa
 version: 0.1.0-junaikey.1
-description: "Visual delivery QA: inspect viewports, overlap, fixed chrome and primary flow before delivery."
+description: "Visual delivery QA: inspect viewports, overlap, fixed chrome, layout stability, displayed metrics and primary flow before delivery."
 ---
 
 # Visual Delivery QA
@@ -40,7 +40,7 @@ description: "Visual delivery QA: inspect viewports, overlap, fixed chrome and p
 
 - Keep QA annotations out of the delivered image. Guide lines, measurement marks, and labels belong on a separate QA copy. Deliver the clean version, plus a clean overview of the whole set when the user is reviewing a set.
 
-## Check overlap, fixed chrome, and the primary flow
+## Check overlap, fixed chrome, stability, and the primary flow
 
 - At mobile width, check every text label, badge, hint, and status line against its neighbors. Confirm no two readable texts overlap, run into each other, or sit under a card, avatar, or floating button.
 
@@ -51,6 +51,10 @@ description: "Visual delivery QA: inspect viewports, overlap, fixed chrome and p
 - Check text laid over an image or a translucent scrim at its actual rendered brightness. Confirm the scrim is dark or light enough that the text reads without the image showing through and competing with it.
 
 - Scroll every scrollable panel, hint, and popover to its end at mobile width. Confirm every row of options, including the second and last rows, can be reached and tapped and does not sit under a dock, footer, or other fixed chrome.
+
+- Check layout stability over time, not only a static frame. Dynamic viewport units such as `dvh` in full-screen heights, card sizes, or fixed positioning resize when a mobile browser toolbar or an embedding frame changes height, so the whole screen shifts up and down repeatedly while a screenshot looks correct. Prefer stable units such as `svh` for fixed full-screen layouts, audit every dynamic unit in sizing and positioning, and exercise a toolbar or frame resize when you can. When only a real device can show it, name that check unverified and do not claim jitter is fixed from a static render.
+
+- Audit every displayed panel and metric for a current purpose and a live source. A duplicate, drill, or stale counter that diverges from the real snapshot it sits beside misleads even when it renders correctly, and controls that only affect the drill copy look like they change the real guardrail. Verify each displayed number against its source at delivery, and remove or fold in panels with no remaining purpose instead of defending them.
 
 - Check the entry point from where the user starts, not only the feature behind it. A new capability whose named entry the user cannot find on the screen they open is not delivered, even when the flow works once reached. Confirm the entry carries the label the user expects, sits where that task begins rather than buried in a subpanel, and name its exact location in the completion report.
 
@@ -74,7 +78,7 @@ description: "Visual delivery QA: inspect viewports, overlap, fixed chrome and p
 
 ## Report what you checked
 
-- State the viewports, the sections or slot groups, and the overlap and fixed chrome states you inspected when you declare the work complete. Name the reference comparisons, scroll end states, and primary flow you exercised, whether untouched subjects were confirmed unchanged after a point fix, where each new entry point sits, and any slot or state you could not render or verify.
+- State the viewports, the sections or slot groups, and the overlap and fixed chrome states you inspected when you declare the work complete. Name the reference comparisons, scroll end states, and primary flow you exercised, whether untouched subjects were confirmed unchanged after a point fix, where each new entry point sits, the layout stability and displayed metric sources you checked, and any slot or state you could not render or verify.
 
 - Fix and re-render any blank, cropped, distorted, mismatched, overlapped, obscured, or unreachable element, and any primary flow that does not advance. Inspect it again in the viewport and state where it failed.
 
