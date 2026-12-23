@@ -1,7 +1,7 @@
 ---
 name: ponytail-debt
 version: 5.4.0-junaikey.1
-description: Ponytail 捷徑債帳本（JunAiKey 適配）。收集 shortcut:/ponytail: 註解成帳本，標無觸發者；只讀報告。
+description: "Ponytail 捷徑債帳本（JunAiKey 適配）。收集 shortcut:/ponytail: 註解成帳本，標無觸發者；只讀報告。"
 ---
 
 # Ponytail Debt（JunAiKey 適配）
