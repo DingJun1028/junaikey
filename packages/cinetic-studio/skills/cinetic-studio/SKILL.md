@@ -24,6 +24,6 @@ numpy/scipy/skia-python/uharfbuzz/opencv 偏重。
 4. 配樂先行定剪點：切點落在節拍/重音，結尾留 1–1.5 秒乾淨停留。
 5. 匯出後驗證：ffprobe 時長/解析度/音軌、contact sheet 逐拍檢查、手機寬度可讀。
 
-## 實測
+## 實測（local-only）
 2026-12-23 OmniStory 12 秒小樣（1280×720/30fps，合成標明）：
-`workspace/proactivity/cinetic-omnistroy-2026-12-23/`（render.py 可重建）。
+`workspace/proactivity/cinetic-omnistroy-2026-12-23/`（local-only，未隨倉庫散布；fresh checkout 無此目錄與 render.py，無法由倉庫重建，僅為本機實測紀錄）。
