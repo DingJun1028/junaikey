@@ -2017,4 +2017,30 @@ throws(()=>validateStageCNSnapshot({...snapCN,ledger:snapCN.ledger.slice(1)}),/l
 throws(()=>validateStageCNSnapshot({...snapCN,ledger:snapCN.ledger.map((e,i)=>i===0?{...e,seq:99}:e)}),/seq/,"CN快照ledger seq竄改拒（#132-5）");
 ok(validateStageCNSnapshot(snapCN).ok,"CN快照原樣通過（#132-5）");
 
+// CodeRabbit #132 增量 findings 回歸（夾具模擬）。
+// 1/5 無效 Date 不留 seq 缺口：時鐘先無效後恢復，帳本 seq 連續、快照可通過。
+let clockCalls=0;
+const cnBadDate=new PersonalVaultStageCN({stageCM:stubVerified("2026-12-22"),now:()=>{clockCalls++;return clockCalls===1?new Date(NaN):new Date("2026-12-22T16:00:00.001Z");}});
+throws(()=>cnBadDate.reviewFifteenthRetention(human,{decision:"keep"}),/Invalid|invalid|RangeError/, "無效Date檢視拋錯（增量-1）");
+ok(cnBadDate.ledger().length===0&&cnBadDate.status().fifteenthRetentionReviewed===false,"無效Date未留帳本缺口/未登記（增量-1）");
+ok(cnBadDate.reviewFifteenthRetention(human,{decision:"keep"}).decision==="keep"&&cnBadDate.ledger()[0].seq===1,"時鐘恢復後seq自1連續（增量-1/5）");
+ok(cnBadDate.ledger().every((e,i)=>e.seq===i+1),"時鐘恢復後帳本seq連續（增量-1）");
+// executeStep catch 路徑：無效時鐘在 CM 提交前拋錯。
+let execCommitted=false;
+const stubExec={...stubVerified("2026-12-22"),executeStep:()=>{execCommitted=true;return{phase:"fixture"};}};
+const cnBadExec=new PersonalVaultStageCN({stageCM:stubExec,now:()=>new Date(NaN)});
+throws(()=>cnBadExec.executeStep(human,"fixture-item","fixture-step"),/Invalid|invalid|RangeError/,"executeStep無效Date拋錯（增量-5）");
+ok(execCommitted===false&&cnBadExec.ledger().length===0,"executeStep無效Date時CM未提交無缺口（增量-5）");
+// 2 跨 wrapper 帳本共用 who/when。
+ok(cnB.ledger().some(e=>e.action==="review-fifteenth-retention"&&e.actorId===human.id&&typeof e.at==="string")&&cnA.ledger().length===cnB.ledger().length,"替換wrapper帳本共用who/when（增量-2）");
+ok(cnB.ledger().some(e=>e.action==="fifteenth-closeout-record"&&e.actorId===human.id),"替換wrapper收尾帳本who/when共用（增量-2/3）");
+// 3 快照帳本核對：決定/simulation竄改、條目缺失拒（statusHash不變時亦拒）。
+throws(()=>validateStageCNSnapshot({...snapCN,ledger:snapCN.ledger.map(e=>e.action==="review-fifteenth-retention"?{...e,decision:"keep"}:e)}),/帳本檢視決定/,"CN快照帳本決定竄改拒（增量-3）");
+throws(()=>validateStageCNSnapshot({...snapCN,ledger:snapCN.ledger.map(e=>e.action==="review-fifteenth-retention"?{...e,simulation:false}:e)}),/帳本檢視 simulation/,"CN快照帳本simulation竄改拒（增量-3）");
+throws(()=>validateStageCNSnapshot({...snapCN,ledger:snapCN.ledger.map(e=>e.action==="review-fifteenth-retention"?{...e,action:"renamed-fixture"}:e)}),/帳本無檢視條目/,"CN快照檢視條目缺失拒（增量-3）");
+// 4 CM 日期與時鐘/UTC 分離：CM todayTaipei=2026-12-20、due=2026-12-21，CN時鐘台北12-23/UTC12-22，計畫仍沿用CM觀測未到期。
+const stubSep={...stubVerified("2026-12-21"),fifteenthDeliveryPlan:()=>({stage:"CM",todayTaipei:"2026-12-20",fifteenthDeliveryVerified:true,fifteenthRetentionReviewDue:"2026-12-21",next:"fixture-next"}),fifteenthRetentionPlan:()=>({status:"active",reviewDue:"2026-12-21",autoDelete:false})};
+const cnSep=new PersonalVaultStageCN({stageCM:stubSep,now:()=>new Date("2026-12-22T16:00:00.001Z")});
+ok(cnSep.fifteenthRetentionReviewPlan().todayTaipei==="2026-12-20"&&cnSep.fifteenthRetentionReviewPlan().fifteenthDueReached===false&&cnSep.fifteenthRetentionReviewPlan().canReviewFifteenthRetention===false,"CM日期與時鐘/UTC分離仍沿用CM todayTaipei（增量-4）");
+
 console.log(`test-personal-vault-stage-cn PASS (${n} assertions)`);
