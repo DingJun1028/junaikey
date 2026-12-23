@@ -1,13 +1,13 @@
-# 個人聖櫃 Personal Vault 階段 F–CN＋CI-2 同步（2026-12-23 更新）
+# 個人聖櫃 Personal Vault 階段 F–CO＋CI-2 同步（2026-12-24 更新）
 
 DingJun 核准開同步 PR（合併逐項核准）。本目錄封裝個人聖櫃本機實作的
-階段 F–CN＋CI-2 漂移防護機制層與測試，同步進 junaikey repo；A–E 核心 TypeScript 版在
-`../src/personal-vault.ts`（#86 已合併），此處 .mjs 為 F–CN＋CI-2 的執行相依與
+階段 F–CO＋CI-2 漂移防護機制層與測試，同步進 junaikey repo；A–E 核心 TypeScript 版在
+`../src/personal-vault.ts`（#86 已合併），此處 .mjs 為 F–CO＋CI-2 的執行相依與
 原始實作，metadata only、不含任何密鑰值。
 
 ## 內容
 
-- `personal-vault-stage-{f..z,aa..cn}.mjs`：87 個階段模組（觸發登記／逐項
+- `personal-vault-stage-{f..z,aa..co}.mjs`：88 個階段模組（觸發登記／逐項
   核准／常態週期運轉→存證封印→交付驗證→90 天保存檢視→收尾處置；
   CI 為十四度週期到期保存檢視執行與收尾紀錄：人類限定、未到期拒檢視
   （Asia/Taipei 日曆日邊界）、propose-dispose 只登記不刪除；CJ 為十四度
@@ -21,8 +21,10 @@ DingJun 核准開同步 PR（合併逐項核准）。本目錄封裝個人聖櫃
   交付後 90 天保存檢視台北錨定；CN 為十五度週期保存檢視執行：
   檢視計畫唯讀、到期人類檢視 renew-90／keep／propose-dispose 只產
   草稿不刪除（未到期含台北邊界拒、決定不可事後改寫）、檢視後才產
-  收尾紀錄 metadata-only，處置執行留待 CO）。
-- `test-personal-vault-stage-*.mjs`：87 個對應測試檔。
+  收尾紀錄 metadata-only；CO 為十五度週期收尾處置執行與十六度
+  週期啟動：處置計畫唯讀、執行人類限定只登記不刪除、逐項核准
+  ≠刪除、未決提議擋十六度啟動）。
+- `test-personal-vault-stage-*.mjs`：88 個對應測試檔。
 - `personal-vault-drift-guard.mjs`（CI-2／候選 B）：清冊／健康／文件宣稱
   多來源計數與日期漂移防護，fail-closed（來源／欄位缺失、非法計數／
   日期、不明欄位一律報 drift），明細欄位拒絕且不回傳值，不自動修正；
@@ -48,9 +50,10 @@ DingJun 核准開同步 PR（合併逐項核准）。本目錄封裝個人聖櫃
 
 觸發 6/6 完成；每週健康首次 2026-12-21 已實跑（清冊 24 筆、到期／
 待建立／待修復皆 0，只 metadata 計數）。真實十四度週期交付、保存
-檢視、收尾處置、十五度啟動、十五度運轉、十五度封印、匯出、交付與
-保存檢視皆未發生，CI／CJ／CK／CL／CM／CN 路徑僅測試夾具模擬，不宣稱
-已檢視／已處置／已啟動／已運轉／已封印／已匯出／已交付／已保存檢視。
+檢視、收尾處置、十五度啟動、十五度運轉、十五度封印、匯出、交付、
+保存檢視、十五度收尾處置與十六度啟動皆未發生，CI／CJ／CK／CL／
+CM／CN／CO 路徑僅測試夾具模擬，不宣稱已檢視／已處置／已啟動／
+已運轉／已封印／已匯出／已交付／已保存檢視／已十六度啟動。
 
 ## 測試
 
@@ -58,8 +61,8 @@ DingJun 核准開同步 PR（合併逐項核准）。本目錄封裝個人聖櫃
 for f in test-*.mjs; do node "$f" || exit 1; done
 ```
 
-全套（含核心測試）本機實跑 95/95、合計 52,048 assertions PASS
-（2026-12-23，逐檔加總口徑；來源對帳：50,532（CM 同步後全套，含
-#125／#128 findings 回歸）＋1,506（CN 第 95 支，含 CM 修復後 1,427
-＋CN 增量 55＋#132 findings 回歸 12＋#132 增量回歸 12＋#132 新 findings 回歸 10）＝52,048）；required `test` gate 以 `find packages/personal-vault
+全套（含核心測試）本機實跑 96/96、合計 53,634 assertions PASS
+（2026-12-24，逐檔加總口徑；來源對帳：52,048（CN 同步後全套，含
+#132 三輪 findings 回歸）＋1,586（CO 第 96 支，含 CN 1,516＋CO 增量 70）
+＝53,634）；required `test` gate 以 `find packages/personal-vault
 -name 'test-*.mjs'` 全跑本目錄測試。
