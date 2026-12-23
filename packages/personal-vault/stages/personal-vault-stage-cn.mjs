@@ -16,11 +16,20 @@ const isHuman=(a)=>a?.type==="human"&&typeof a.id==="string"&&a.id.trim().length
 const DECISIONS=new Set(["renew-90","keep","propose-dispose"]);
 const FORBIDDEN=/^(password|passwd|secret|token|api[_-]?key|key[_-]?value|credential|id[_-]?number|certificate[_-]?number)$/i;
 const isCalendarDate=(v)=>{if(typeof v!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(v))return false;const[y,m,d]=v.split("-").map(Number);const t=new Date(0);t.setUTCFullYear(y,m-1,d);return t.getUTCFullYear()===y&&t.getUTCMonth()===m-1&&t.getUTCDate()===d;};
+// 跨實例守衛（CodeRabbit #132-1）：同一 CM 的所有 CN wrapper 共用檢視/收尾狀態，
+// 替換 wrapper 即 restore 已登記決定（含 renew-90 新日期），不可各產衝突收據。
+const sharedByCM=new WeakMap();
 export class PersonalVaultStageCN{
- #cm;#now;#ledger=[];#seq=0;#fifteenthReview=null;#fifteenthCloseout=null;
+ #cm;#now;#ledger=[];#seq=0;#shared;
+ get #fifteenthReview(){return this.#shared.review;}
+ set #fifteenthReview(v){this.#shared.review=v;}
+ get #fifteenthCloseout(){return this.#shared.closeout;}
+ set #fifteenthCloseout(v){this.#shared.closeout=v;}
  constructor({stageCM,now=()=>new Date()}={}){
   if(!stageCM)throw new Error("須注入 PersonalVaultStageCM");
   this.#cm=stageCM;this.#now=now;
+  if(!sharedByCM.has(stageCM))sharedByCM.set(stageCM,{review:null,closeout:null});
+  this.#shared=sharedByCM.get(stageCM);
   const own=new Set(Object.getOwnPropertyNames(PersonalVaultStageCN.prototype));
   const names=new Set([...Object.getOwnPropertyNames(Object.getPrototypeOf(stageCM)),...Object.getOwnPropertyNames(stageCM)]);
   for(const name of names){
@@ -32,16 +41,16 @@ export class PersonalVaultStageCN{
    if(name.endsWith("Plan")&&!name.toLowerCase().endsWith("retentionplan")){
     this[name]=(opts={})=>this.fifteenthRetentionReviewPlan(opts);continue;}
    const readonly=name==="anomalyDrafts"||name.toLowerCase().endsWith("retentionplan");
-   this[name]=(...a)=>{const out=stageCM[name](...a);
-    if(!readonly)this.#log(a[0],name,{result:"ok"});return out;};
+   this[name]=(...a)=>{const at=readonly?null:this.#now();const out=stageCM[name](...a);
+    if(!readonly)this.#log(a[0],name,{result:"ok"},at);return out;};
   }
  }
- #log(actor,action,detail={}){this.#ledger.push({seq:++this.#seq,at:this.#now().toISOString(),actorType:actor?.type??null,actorId:typeof actor?.id==="string"?actor.id:null,action,...detail});}
+ #log(actor,action,detail={},at=null){this.#ledger.push({seq:++this.#seq,at:(at??this.#now()).toISOString(),actorType:actor?.type??null,actorId:typeof actor?.id==="string"?actor.id:null,action,...detail});}
  ledger(){return clone(this.#ledger);}
  get fifteenthRetentionReviewed(){return this.#fifteenthReview!==null;}
  get fifteenthCloseoutRecorded(){return this.#fifteenthCloseout!==null;}
  fifteenthRetentionReviewPlan(opts={}){const p=this.#cm.fifteenthDeliveryPlan(opts);const r=this.#cm.fifteenthRetentionPlan();
-  const due=r.reviewDue??p.fifteenthRetentionReviewDue??null;const today=taipeiDate(this.#now());
+  const due=r.reviewDue??p.fifteenthRetentionReviewDue??null;const today=isCalendarDate(p.todayTaipei)?p.todayTaipei:taipeiDate(this.#now());
   const dueReached=!!due&&today>=due;
   return{...p,stage:"CN",timezone:"Asia/Taipei",todayTaipei:today,fifteenthRetentionReviewed:this.fifteenthRetentionReviewed,fifteenthRetentionDecision:this.#fifteenthReview?.decision??null,fifteenthDisposalProposed:this.#fifteenthReview?.disposalProposed??false,fifteenthCloseoutRecorded:this.fifteenthCloseoutRecorded,fifteenthRetentionStatus:r.status,fifteenthRetentionReviewDue:due,fifteenthNextReviewDue:this.#fifteenthReview?.nextReviewDue??null,fifteenthDueReached:dueReached,canReviewFifteenthRetention:!!p.fifteenthDeliveryVerified&&dueReached&&!this.fifteenthRetentionReviewed,canFifteenthCloseout:this.fifteenthRetentionReviewed&&!this.fifteenthCloseoutRecorded,fifteenthRetentionSimulation:this.#fifteenthReview?.simulation??null,realFifteenthRetentionReviewOccurred:!!this.#fifteenthReview&&this.#fifteenthReview.simulation===false,triggered:false,proposalCreated:false,autoSent:false,autoDelete:false,deleted:false,secretsTouched:false,
   next:this.fifteenthCloseoutRecorded?"十五度週期收尾紀錄已產出（收尾處置執行留 CO）":this.fifteenthRetentionReviewed?"十五度週期保存檢視已登記，收尾紀錄可產出":p.fifteenthDeliveryVerified?(dueReached?"人類執行十五度週期 90 天保存檢視（續存／維持／提議處置，不自動刪除）":`十五度週期保存檢視未到期（${due}，Asia/Taipei），維持十五度週期運轉`):p.next};}
@@ -49,14 +58,16 @@ export class PersonalVaultStageCN{
  fifteenthArchivePlan(opts={}){return this.fifteenthRetentionReviewPlan(opts);}
  fifteenthOpsPlan(opts={}){return this.fifteenthRetentionReviewPlan(opts);}
  executeStep(actor,itemId,step,payload={}){if(Array.isArray(itemId))throw new Error("逐項執行，不准批次（fail-closed）");
-  try{const out=this.#cm.executeStep(actor,itemId,step,payload);this.#log(actor,"execute",{itemId,step,result:"ok",phase:out.phase});return out;}
-  catch(e){this.#log(actor,"execute",{itemId,step,result:"denied",reason:e.message.slice(0,120)});throw e;}}
+  const at=this.#now();
+  try{const out=this.#cm.executeStep(actor,itemId,step,payload);this.#log(actor,"execute",{itemId,step,result:"ok",phase:out.phase},at);return out;}
+  catch(e){this.#log(actor,"execute",{itemId,step,result:"denied",reason:e.message.slice(0,120)},at);throw e;}}
  executeMany(){throw new Error("不准批次執行：逐項核准各自進行（fail-closed）");}
  decideMany(){throw new Error("不准批次處置：異常草稿逐項核准（fail-closed）");}
  reviewFifteenthRetention(actor,{decision,simulation}={}){if(!isHuman(actor))throw new Error("十五度週期保存檢視只准人類（fail-closed）");
   if(!DECISIONS.has(decision))throw new Error("十五度週期保存檢視決定須為 renew-90／keep／propose-dispose（fail-closed）");
   if(this.#fifteenthReview){
    if(decision!==this.#fifteenthReview.decision)throw new Error("十五度週期保存檢視決定已登記，不可事後改寫（fail-closed）");
+   if(simulation!==undefined&&simulation!==this.#fifteenthReview.simulation)throw new Error("十五度週期保存檢視 simulation 與已登記不符，夾具模擬不得冒充真實檢視（fail-closed）");
    return{...clone(this.#fifteenthReview),idempotent:true};}
   const st=this.#cm.status();
   if(!st.fifteenthCycleStarted)throw new Error("十五度週期未啟動，不可保存檢視（fail-closed）");
@@ -76,7 +87,7 @@ export class PersonalVaultStageCN{
   const nextDue=decision==="renew-90"?addCalendarDays(today,90):due;
   const review={status:"fifteenth-retention-reviewed",reviewedAt:at.toISOString(),reviewedDateTaipei:today,reviewedBy:actor.id,decision,previousReviewDue:due,nextReviewDue:nextDue,timezone:"Asia/Taipei",simulation:sim,evidenceMode:sim?"fixture-simulation":"real",realRetentionReviewOccurred:sim===false,disposalProposed:decision==="propose-dispose",applied:false,deleted:false,autoDelete:false,secretsTouched:false};
   review.reviewHash=hashOf(review);
-  this.#log(actor,"review-fifteenth-retention",{result:"reviewed",decision,simulation:sim,reviewHash:review.reviewHash});
+  this.#log(actor,"review-fifteenth-retention",{result:"reviewed",decision,simulation:sim,reviewHash:review.reviewHash},at);
   this.#fifteenthReview=review; // log 成功後才賦值
   return clone(review);}
  fifteenthCloseoutRecord(actor){if(!isHuman(actor))throw new Error("十五度週期收尾紀錄只准人類產出（fail-closed）");
@@ -85,7 +96,7 @@ export class PersonalVaultStageCN{
   const at=this.#now();
   const closeout={status:"fifteenth-closeout-recorded",recordedAt:at.toISOString(),recordedDateTaipei:taipeiDate(at),recordedBy:actor.id,retentionDecision:this.#fifteenthReview.decision,disposalProposed:this.#fifteenthReview.disposalProposed,reviewHash:this.#fifteenthReview.reviewHash,nextReviewDue:this.#fifteenthReview.nextReviewDue,timezone:"Asia/Taipei",simulation:this.#fifteenthReview.simulation,evidenceMode:this.#fifteenthReview.evidenceMode,realRetentionReviewOccurred:this.#fifteenthReview.simulation===false,applied:false,deleted:false,secretsTouched:false};
   closeout.recordHash=hashOf(closeout);
-  this.#log(actor,"fifteenth-closeout-record",{result:"recorded",simulation:closeout.simulation,recordHash:closeout.recordHash});
+  this.#log(actor,"fifteenth-closeout-record",{result:"recorded",simulation:closeout.simulation,recordHash:closeout.recordHash},at);
   this.#fifteenthCloseout=closeout;
   return clone(closeout);}
  status(){const a=this.#cm.status();
@@ -118,5 +129,9 @@ export function validateStageCNSnapshot(snap){const walk=(v,p)=>{if(Array.isArra
   if(snap.status.realFifteenthRetentionReviewOccurred!==false)throw new Error("快照不一致：未保存檢視 realFifteenthRetentionReviewOccurred 須為 false");
  }
  if(snap.status.deleted!==false)throw new Error("快照不一致：deleted 須為 false（不自動刪除）");
+ if(typeof snap.statusHash!=="string"||snap.statusHash!==hashOf(snap.status))throw new Error("快照不一致：statusHash 與 status 不符（fail-closed）");
+ if(!Array.isArray(snap.ledger))throw new Error("快照不一致：ledger 須為陣列（fail-closed）");
+ if(snap.status.ledgerCount!==snap.ledger.length)throw new Error("快照不一致：ledgerCount 與 ledger 長度不符（fail-closed）");
+ snap.ledger.forEach((e,i)=>{if(e?.seq!==i+1)throw new Error("快照不一致：ledger seq 須連續遞增（fail-closed）");});
  const base=validateStageCMSnapshot({...snap,stage:"CM",status:{...snap.status,stage:"CM"}});
  return{...base,fifteenthRetentionReviewed:snap.status.fifteenthRetentionReviewed,fifteenthCloseoutRecorded:snap.status.fifteenthCloseoutRecorded,ledgerCount:snap.ledger?.length??0};}

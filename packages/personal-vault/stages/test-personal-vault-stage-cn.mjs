@@ -1971,7 +1971,7 @@ ok(retSeq.reviewedDateTaipei==="2026-12-22"&&retSeq.reviewedDateTaipei===taipeiD
 const cloSeq=cnSeq.fifteenthCloseoutRecord(human);
 ok(cloSeq.recordedDateTaipei===taipeiDate(new Date(cloSeq.recordedAt)),"跨午夜收尾recordedAt與recordedDateTaipei同源");
 const cnPlanMidnight=new PersonalVaultStageCN({stageCM:stubVerified("2026-12-22"),now:()=>new Date("2026-12-22T16:00:00.001Z")});
-ok(cnPlanMidnight.fifteenthRetentionReviewPlan().stage==="CN"&&cnPlanMidnight.fifteenthRetentionReviewPlan().todayTaipei==="2026-12-23","跨午夜CN計畫todayTaipei同一次觀測不重算");
+ok(cnPlanMidnight.fifteenthRetentionReviewPlan().stage==="CN"&&cnPlanMidnight.fifteenthRetentionReviewPlan().todayTaipei==="2026-12-22"&&cnPlanMidnight.fifteenthRetentionReviewPlan().fifteenthDueReached===true,"跨午夜CN計畫沿用CM todayTaipei同源不重算（#132-3）");
 // 快照一致性
 const snapCN=cn.snapshot();
 ok(validateStageCNSnapshot(snapCN).ok&&snapCN.status.fifteenthRetentionReviewed&&snapCN.status.fifteenthCloseoutRecorded,"CN快照通過");
@@ -1991,5 +1991,30 @@ throws(()=>validateStageCNSnapshot({...snapCN,status:{...snapCN.status,fifteenth
 throws(()=>validateStageCNSnapshot({...snapCN,status:{...snapCN.status,fifteenthRetentionReviewed:"true"}}),/布林/,"CN快照fifteenthRetentionReviewed非布林拒");
 throws(()=>validateStageCNSnapshot({...snapCN,status:{...snapCN.status,fifteenthNextReviewDue:"2027-02-31"}}),/NextReviewDue|日曆/,"CN快照下次到期日曆無效拒");
 throws(()=>validateStageCNSnapshot({...snapCN,ledger:[{token:"x"}]}),/禁止欄位/,"CN快照禁止欄位拒");
+
+// CodeRabbit #132 findings 回歸（夾具模擬）。
+// 1 跨實例守衛：同一 CM 兩 CN wrapper 共用決定，替換 wrapper restore renew-90 日期。
+const sharedCM=stubVerified("2026-12-22");
+const cnA=new PersonalVaultStageCN({stageCM:sharedCM,now:()=>new Date("2026-12-22T16:00:00.001Z")});
+const retA=cnA.reviewFifteenthRetention(human,{decision:"renew-90"});
+const cnB=new PersonalVaultStageCN({stageCM:sharedCM,now:()=>new Date("2026-12-22T16:00:00.001Z")});
+ok(cnB.status().fifteenthRetentionReviewed===true&&cnB.status().fifteenthRetentionDecision==="renew-90"&&cnB.status().fifteenthNextReviewDue===retA.nextReviewDue,"替換CN wrapper restore已登記決定與renew-90日期（#132-1）");
+throws(()=>cnB.reviewFifteenthRetention(human,{decision:"keep"}),/不可事後改寫/,"第二CN實例不可產衝突決定（#132-1）");
+ok(cnB.reviewFifteenthRetention(human,{decision:"renew-90"}).reviewHash===retA.reviewHash,"第二CN實例冪等同收據（#132-1）");
+ok(cnB.fifteenthCloseoutRecord(human).reviewHash===retA.reviewHash&&cnA.status().fifteenthCloseoutRecorded===true,"跨實例收尾共用狀態（#132-1）");
+// 2 透傳 log 時鐘先擷取：時鐘失敗時 CM 未提交。
+let cmCommitted=false;
+const stubPassthrough={...stubVerified("2026-12-22"),deliverFifteenthEvidence:()=>{cmCommitted=true;return{ok:true};}};
+const cnClockFail=new PersonalVaultStageCN({stageCM:stubPassthrough,now:()=>{throw new Error("fixture clock fail");}});
+throws(()=>cnClockFail.deliverFifteenthEvidence(human,{}),/clock fail/,"透傳log時鐘失敗拋錯（#132-2）");
+ok(cmCommitted===false,"透傳log時鐘失敗時CM未提交、可區分被拒（#132-2）");
+// 4 冪等路徑 simulation 比對。
+throws(()=>cn.reviewFifteenthRetention(human,{decision:"propose-dispose",simulation:false}),/simulation/,"冪等路徑simulation不符拒（#132-4）");
+ok(cn.reviewFifteenthRetention(human,{decision:"propose-dispose",simulation:true}).idempotent===true,"冪等路徑simulation相符通過（#132-4）");
+// 5 快照 statusHash/ledger 一致性。
+throws(()=>validateStageCNSnapshot({...snapCN,statusHash:"tampered"}),/statusHash/,"CN快照statusHash竄改拒（#132-5）");
+throws(()=>validateStageCNSnapshot({...snapCN,ledger:snapCN.ledger.slice(1)}),/ledgerCount|seq/,"CN快照ledger截斷拒（#132-5）");
+throws(()=>validateStageCNSnapshot({...snapCN,ledger:snapCN.ledger.map((e,i)=>i===0?{...e,seq:99}:e)}),/seq/,"CN快照ledger seq竄改拒（#132-5）");
+ok(validateStageCNSnapshot(snapCN).ok,"CN快照原樣通過（#132-5）");
 
 console.log(`test-personal-vault-stage-cn PASS (${n} assertions)`);
