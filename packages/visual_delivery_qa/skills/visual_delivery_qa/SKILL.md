@@ -1,7 +1,7 @@
 ---
 name: visual_delivery_qa
 version: 0.1.0-junaikey.1
-description: Visual delivery QA: inspect viewports, overlap, fixed chrome and primary flow before delivery.
+description: "Visual delivery QA: inspect viewports, overlap, fixed chrome and primary flow before delivery."
 ---
 
 # Visual Delivery QA
