@@ -21,6 +21,8 @@ check "superpowers 合法" 0 "$(run bash "$AWAKEN" superpowers brainstorming sta
 check "superpowers 未知階段" 2 "$(run bash "$AWAKEN" superpowers bogus start)"
 check "superpowers 未知狀態" 2 "$(run bash "$AWAKEN" superpowers plans bogus)"
 check "superpowers 未知參數" 2 "$(run bash "$AWAKEN" superpowers plans done --bogus=1)"
+check "superpowers 多項組合拒絕" 2 "$(run bash "$AWAKEN" superpowers "plans subagent" "done blocked")"
+check "superpowers 控制字元 notes" 0 "$(run bash "$AWAKEN" superpowers plans done --notes=$'a\bb')"
 out="$(bash "$AWAKEN" superpowers-list)"
 case "$out" in *'"stage":"brainstorming"'*'"status":"start"'*) check "list 含紀錄" 0 0 ;; *) check "list 含紀錄" 0 1 ;; esac
 case "$out" in *'a \"quoted\" note'*) check "notes JSON 跳脫" 0 0 ;; *) check "notes JSON 跳脫" 0 1 ;; esac
@@ -40,7 +42,7 @@ try { stdin = readFileSync(0, 'utf8'); } catch { stdin = ''; }
 console.log(JSON.stringify({ backend: process.env.JUNAIKEY_BACKEND, args: process.argv.slice(2), stdin }));
 EOF
 mkdir -p "$JUNAIKEY_STATE_DIR/cache"; touch "$JUNAIKEY_STATE_DIR/cache/x"
-out="$(JUNAIKEY_ENTRY="$TMP/stub.mjs" bash "$AWAKEN" run --backend=local --clear-cache -- awaken extra)"
+out="$(printf 'non-empty-stdin' | JUNAIKEY_ENTRY="$TMP/stub.mjs" bash "$AWAKEN" run --backend=local --clear-cache -- awaken extra)"
 case "$out" in *'"backend":"local"'*'"args":["awaken","extra"]'*'"stdin":""'*) check "run 委派傳遞正確" 0 0 ;; *) check "run 委派傳遞正確" 0 1 ;; esac
 [ ! -e "$JUNAIKEY_STATE_DIR/cache" ]; check "--clear-cache 清本機 cache" 0 $?
 out="$(JUNAIKEY_ENTRY="$TMP/stub.mjs" JUNAIKEY_SUPABASE_URL="https://example.invalid" bash "$AWAKEN" run -- awaken)"
