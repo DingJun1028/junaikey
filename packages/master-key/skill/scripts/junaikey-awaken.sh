@@ -39,7 +39,11 @@ for arg in "$@"; do
   esac
 done
 
-in_list() { case " $2 " in *" $1 "*) return 0 ;; *) return 1 ;; esac; }
+in_list() { # 完整單一項目比對，拒絕多項組合子字串
+  local item
+  for item in $2; do [ "$1" = "$item" ] && return 0; done
+  return 1
+}
 
 # backend 解析：只回名稱，不碰值。auto = supabase（SSOT）→ local；
 # ncb 僅在 adapter 明示啟用時可用，否則 fail-closed。
@@ -66,11 +70,12 @@ cmd_health() {
   echo "[junaikey] ✓ health backend=$backend entry=${JUNAIKEY_ENTRY:-（未設，僅本機指令）} state=$STATE_DIR"
 }
 
-json_escape() {
-  local s="$1"
-  s="${s//\\/\\\\}"; s="${s//\"/\\\"}"
-  s="${s//$'\n'/ }"; s="${s//$'\r'/ }"; s="${s//$'\t'/ }"
-  printf '%s' "$s"
+# 整筆紀錄以 python3 JSON 編碼器建立（控制字元完整跳脫）；
+# python3 為 superpowers 寫入的明示相依，缺失 fail-closed。
+json_record() {
+  command -v python3 >/dev/null 2>&1 || die "superpowers 寫入需要 python3（JSON 編碼）"
+  JK_TS="$1" JK_STAGE="$2" JK_STATUS="$3" JK_SOURCE="$4" JK_ORIGIN="$5" JK_NOTES="$6" \
+  python3 -c 'import json,os; print(json.dumps({"ts":os.environ["JK_TS"],"stage":os.environ["JK_STAGE"],"status":os.environ["JK_STATUS"],"source":os.environ["JK_SOURCE"],"sourceOrigin":os.environ["JK_ORIGIN"],"notes":os.environ["JK_NOTES"]},ensure_ascii=False,separators=(",",":")))'
 }
 
 cmd_superpowers() {
@@ -89,11 +94,7 @@ cmd_superpowers() {
     shift
   done
   mkdir -p "$STATE_DIR"
-  printf '{"ts":"%s","stage":"%s","status":"%s","source":"%s","sourceOrigin":"%s","notes":"%s"}\n' \
-    "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-    "$(json_escape "$stage")" "$(json_escape "$status")" \
-    "$(json_escape "$source")" "$(json_escape "$origin")" "$(json_escape "$notes")" \
-    >> "$LEDGER"
+  json_record "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$stage" "$status" "$source" "$origin" "$notes" >> "$LEDGER"
   echo "[junaikey] ✓ superpowers $stage=$status（本機帳本 $LEDGER）"
 }
 
