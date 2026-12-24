@@ -649,7 +649,11 @@ def _omnicli_live_get(base, path, token):
         with urllib.request.urlopen(req, timeout=3) as resp:
             status, body = resp.status, resp.read(65536)
     except urllib.error.HTTPError as e:
-        status, body = e.code, e.read(65536) if e.fp else b""
+        status = e.code
+        try:
+            body = e.read(65536) if e.fp else b""
+        except Exception:
+            body = b""  # 錯誤 body 為選用資料，斷線不掩蓋狀態碼
     latency_ms = round((time.monotonic() - started) * 1000)
     try:
         payload = json.loads(body) if body else None
@@ -694,6 +698,7 @@ def _omnicli_live(args, name):
         data["note"] = ("原生 Gateway 無 /routes 端點；以下為上游 README "
                         "API surface（靜態證據，非實查路由）")
         data["native_api_surface"] = OMNIGATEWAY_NATIVE_API
+        exit_code = 3  # 未取得實查路由，靜態清單不算成功
     if name == "auth check":
         if fallback:
             data["auth_valid"] = None
@@ -707,7 +712,10 @@ def _omnicli_live(args, name):
           f"  live：{base}{path} HTTP {status}"
           f"（{latency_ms}ms，fallback={fallback}，"
           f"token 存在={bool(token)}，值不輸出）"]
-         + ([f"  {data['note']}"] if "note" in data else []))
+         + ([f"  {data['note']}"] if "note" in data else [])
+         + ([f"  native_api_surface（靜態證據，非實查路由）："
+             + "、".join(data["native_api_surface"])]
+            if "native_api_surface" in data else []))
     return exit_code
 
 
