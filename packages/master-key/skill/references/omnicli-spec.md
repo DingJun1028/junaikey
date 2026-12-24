@@ -19,7 +19,7 @@
 | `omnicli` | 總覽：七鎖 ok 數、出戰化身、等待決策（非 ok 鎖）、巡檢摘要（doctor） | 唯讀無網路 |
 | `omnicli avatar [--set <facet>]` | OAAK 五化身檢視／切換，持久化 `~/.junaikey/avatar.json`；`JUNAIKEY_AVATAR` 環境變數優先 | 白名單外 exit 2 |
 | `omnicli gateway` | 舊 gateway status 收斂，dry-run 預設 | `--live` GET `/health` 原生優先（v0.3.2 對齊），404 fallback 舊 `/gateway/status` |
-| `omnicli route` | 舊 route list 收斂，dry-run 預設 | `--live` GET `/routes`；原生無此端點（404）且 `/health` 200 時明標上游 API surface（靜態證據） |
+| `omnicli route` | 舊 route list 收斂，dry-run 預設 | `--live` GET `/routes`；原生無此端點（404）且 `/health` 200 時明標上游 API surface（靜態證據，非實查路由，exit 3） |
 | `omnicli auth` | 鑑權 metadata：只回變數是否存在 | 永不讀值輸出；`--live` 以舊 `/gateway/status` Bearer 探測（200 有效／401 無效）；原生僅 `/health` 公開端點時無法驗證，auth_valid=null fail-closed exit 3 |
 
 - 全指令支援 `--json`；文字輸出首行保留舊制 5T Traceable 標記。
