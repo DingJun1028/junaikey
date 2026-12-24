@@ -778,6 +778,12 @@ def build_parser():
 
 
 def main(argv=None):
+    if argv is None:
+        argv = sys.argv[1:]
+        # 全域 bin 別名：以 omnicli 名稱呼叫時自動進 omnicli 子指令
+        prog = os.path.basename(sys.argv[0])
+        if prog.startswith("omnicli") and (not argv or argv[0] != "omnicli"):
+            argv = ["omnicli"] + argv
     args = build_parser().parse_args(argv)
     return args.fn(args)
 
