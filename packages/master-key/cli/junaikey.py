@@ -30,7 +30,7 @@ import sys
 from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta, timezone
 
-VERSION = "0.3.0"
+VERSION = "0.3.1"
 # 欄位命名與 OmniKey 空間同源（lock/state/detail、version/ci/connection）。
 SECRET_FIELD_HINTS = ("secret", "password", "passwd", "token", "value",
                       "private", "credential", "api_key", "apikey")
@@ -620,12 +620,62 @@ def _omnicli_avatar(args):
     return 0
 
 
-def _omnicli_legacy(args, name, detail):
-    # 舊 gateway/route/auth 概念收斂：dry-run 預設；--live 未接線 fail-closed。
-    if args.live:
-        print(f"omnicli {name} --live：OmniGateway 未接線（fail-closed，"
-              "不假裝實查）；接線需 DingJun 核准另案", file=sys.stderr)
+OMNIGATEWAY_PATHS = {"gateway status": "/gateway/status",
+                     "route list": "/routes",
+                     "auth check": "/gateway/status"}
+
+
+def _omnicli_live(args, name):
+    # --live 實查（v0.3.1 接線，證據：舊 cli/omnicli gateway.ts/index.ts）：
+    # GET {JUNAIKEY_OMNIGATEWAY_URL|http://127.0.0.1:8420}/gateway/status|/routes，
+    # Bearer 取自環境變數（只用不輸出），3 秒 timeout，唯讀；
+    # 不可達/非 2xx fail-closed exit 3，不假裝實查。auth 以 status 探測
+    # 鑑權（200 有效、401 無效），不呼叫舊 TDAI 查詢端點。
+    import time
+    import urllib.error
+    import urllib.request
+    base = os.environ.get("JUNAIKEY_OMNIGATEWAY_URL",
+                          "http://127.0.0.1:8420").rstrip("/")
+    if not base.startswith(("http://", "https://")):
+        print("omnicli --live：JUNAIKEY_OMNIGATEWAY_URL 須 http(s)://"
+              "（fail-closed）", file=sys.stderr)
         return 3
+    token = os.environ.get("JUNAIKEY_OMNIGATEWAY_TOKEN", "")
+    req = urllib.request.Request(base + OMNIGATEWAY_PATHS[name],
+                                 headers={"Authorization": f"Bearer {token}"}
+                                 if token else {})
+    started = time.monotonic()
+    try:
+        with urllib.request.urlopen(req, timeout=3) as resp:
+            status, body = resp.status, resp.read(65536)
+    except urllib.error.HTTPError as e:
+        status, body = e.code, b""
+    except (urllib.error.URLError, OSError) as e:
+        print(f"omnicli {name} --live：Gateway 不可達 {base}"
+              f"（{type(e).__name__}，fail-closed，不假裝實查）",
+              file=sys.stderr)
+        return 3
+    latency_ms = round((time.monotonic() - started) * 1000)
+    try:
+        payload = json.loads(body) if body else None
+    except ValueError:
+        payload = None
+    data = {"source_origin": "omnicli", "command": name, "mode": "live",
+            "url": base, "http_status": status, "latency_ms": latency_ms,
+            "token_present": bool(token), "payload": payload}
+    if name == "auth check":
+        data["auth_valid"] = status == 200
+    emit(data, args.json,
+         [f"[5T:Traceable] source_origin=omnicli command={name}",
+          f"  live：{base}{OMNIGATEWAY_PATHS[name]} HTTP {status}"
+          f"（{latency_ms}ms，token 存在={bool(token)}，值不輸出）"])
+    return 0 if status == 200 else 3
+
+
+def _omnicli_legacy(args, name, detail):
+    # 舊 gateway/route/auth 概念收斂：dry-run 預設；--live 實查接線 v0.3.1。
+    if args.live:
+        return _omnicli_live(args, name)
     data = {"source_origin": "omnicli", "command": name, "mode": "dry-run",
             "detail": detail}
     emit(data, args.json,
