@@ -273,8 +273,11 @@ def main():
         code, out, err = run(["omnicli", "route", "--live", "--json"])
         d = json.loads(out)
         check("omnicli route --live 原生無 /routes 明標 API surface",
-              code == 0 and d["fallback"] is True
+              code == 3 and d["fallback"] is True
               and "/health" in d["native_api_surface"] and "note" in d)
+        code, out, err = run(["omnicli", "route", "--live"])
+        check("omnicli route --live 文字輸出含靜態 API 清單",
+              code == 3 and "/health" in out and "非實查路由" in out)
         code, out, err = run(["omnicli", "auth", "--live", "--json"])
         d = json.loads(out)
         check("omnicli auth --live 公開端點不可驗證 fail-closed",
