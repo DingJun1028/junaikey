@@ -1,6 +1,6 @@
 ---
 name: junaikey
-version: 1.3.2
+version: 1.3.3
 description: 萬能元鑰（JunAiKey Master Key）。觸及 JunAiKey／JunAiKey-Dashboard 的任何任務，先旋開七道鎖：知識庫、最佳實踐、記憶庫、金鑰庫、成長、總司令台、萬能筆記；技能用畢以 learn.py 記帳、養熟練度、把驗證過的連續技融合成新技能。觸發詞：/junaikey、萬能元鑰、萬能鑰匙、進 JunAiKey、專案狀態、改版發佈、對話頁、代理、CI、技能紀錄、熟練度、技能融合、學習迴路。
 ---
 
@@ -65,6 +65,10 @@ v1.1.0 的 iSH 路徑（`/var/minis/...`、status.sh、release.sh、check.py）�
 - `scripts/junaikey-awaken.sh`：DingJun 貼入 junaikey.sh v2.0.0 稽核適配的安全子集（借模式不照裝），稽核紀錄見 `references/awaken-wrapper.md`，測試 `scripts/test_awaken.sh`（暫存目錄實跑）。
 - 保留：入口健檢 fail-closed、stdin `</dev/null`、Superpowers 7 階段白名單本機帳本、backend auto（Supabase SSOT、NCB 僅 optional adapter 明示啟用）。
 - 不採用：明文 `.env` 全載入（`--env-file` 拒絕）、寫死個人路徑、唯讀指令載入憑證；金鑰只 metadata，值不讀不回顯。
+
+## OA萬代千化知身 OAAK（v1.3.3）
+- 萬能代理千面化身知識分身，簡稱 OA萬代千化知身（OAAK，又稱 OA 千化知身 omniagent-knowledge Avatar），完整定義見 `references/oaak-definition.md`（2026-12-25 定版）。
+- 五化身：sovereign 統御本尊、architect 架構總師、strategist 策略參謀、alchemist 鍊金編撰、auditor 5T 審計官；單任務單主化身出戰、回答標頭顯示【化身名】，邊界不因化身放寬。
 
 ## 坑冊（踩過）
 - iSH 時代路徑（`/var/minis/...`、hooks、proxy.py、release.sh）在 Muse 本機全不存在——v1.2.0 已移除，不要照舊技能找檔。
