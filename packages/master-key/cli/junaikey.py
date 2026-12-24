@@ -30,7 +30,7 @@ import sys
 from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta, timezone
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 # 欄位命名與 OmniKey 空間同源（lock/state/detail、version/ci/connection）。
 SECRET_FIELD_HINTS = ("secret", "password", "passwd", "token", "value",
                       "private", "credential", "api_key", "apikey")
@@ -540,6 +540,118 @@ def cmd_version(args):
     return 0
 
 
+# ---------- omnicli（萬能指令總入口，v0.3.0 收斂） ----------
+# 來源：舊世代 cli/omnicli（OmniGateway 命令介面：gateway status/route list/
+# auth check，dry-run 預設、5T Traceable 標記）盤點後收斂為本 CLI 子指令。
+# 邊界：預設唯讀無網路；--live 未接 Gateway 前 fail-closed 明示，不假裝實查；
+# auth 只回憑證變數是否存在（metadata），永不讀值輸出。規格見技能
+# references/omnicli-spec.md。
+
+AVATAR_FACETS = {
+    "sovereign": "統御本尊", "architect": "架構總師",
+    "strategist": "策略參謀", "alchemist": "鍊金編撰",
+    "auditor": "5T 審計官",
+}
+
+
+def avatar_state_path():
+    return os.path.join(state_dir(), "avatar.json")
+
+
+def current_avatar():
+    env = os.environ.get("JUNAIKEY_AVATAR", "")
+    if env in AVATAR_FACETS:
+        return env, "env JUNAIKEY_AVATAR"
+    try:
+        with open(avatar_state_path(), encoding="utf-8") as f:
+            data = json.load(f)
+        if data.get("avatar") in AVATAR_FACETS:
+            return data["avatar"], avatar_state_path()
+    except (OSError, ValueError):
+        pass
+    return "sovereign", "預設（未設定）"
+
+
+def _omnicli_overview(args):
+    locks = lock_status()
+    ok = sum(1 for i in locks if i["state"] == "ok")
+    gaps = [i for i in locks if i["state"] != "ok"]
+    checks = doctor_checks()
+    avatar, avatar_src = current_avatar()
+    data = {"version": VERSION, "source_origin": "omnicli",
+            "locks_ok": ok, "locks_total": len(locks),
+            "avatar": avatar, "avatar_name": AVATAR_FACETS[avatar],
+            "avatar_source": avatar_src,
+            "decisions_pending": [{"lock": g["lock"], "state": g["state"]}
+                                  for g in gaps],
+            "patrol": {"doctor_ok": sum(1 for c in checks if c["ok"]),
+                       "doctor_total": len(checks)}}
+    lines = [f"[5T:Traceable] source_origin=omnicli command=overview",
+             f"omnicli 萬能指令總入口 v{VERSION}（唯讀、無網路）",
+             f"  七鎖：{ok}/{len(locks)} ok",
+             f"  出戰化身：【{AVATAR_FACETS[avatar]}】（{avatar}，{avatar_src}）",
+             f"  等待決策：{len(gaps)} 項"
+             + ("（" + "、".join(g["lock"] for g in gaps) + "）" if gaps else ""),
+             f"  巡檢摘要：doctor {data['patrol']['doctor_ok']}/"
+             f"{data['patrol']['doctor_total']} OK"]
+    emit(data, args.json, lines)
+    return 0
+
+
+def _omnicli_avatar(args):
+    if args.set:
+        if args.set not in AVATAR_FACETS:
+            print(f"未知化身：{args.set}（合法：{'/'.join(AVATAR_FACETS)}）",
+                  file=sys.stderr)
+            return 2
+        os.makedirs(state_dir(), exist_ok=True)
+        with open(avatar_state_path(), "w", encoding="utf-8") as f:
+            json.dump({"avatar": args.set}, f, ensure_ascii=False)
+            f.write("\n")
+    avatar, src = current_avatar()
+    data = {"source_origin": "omnicli", "avatar": avatar,
+            "avatar_name": AVATAR_FACETS[avatar], "source": src,
+            "facets": AVATAR_FACETS}
+    lines = [f"[5T:Traceable] source_origin=omnicli command=avatar",
+             f"  出戰化身：【{AVATAR_FACETS[avatar]}】（{avatar}，{src}）"]
+    lines += [f"  {'*' if k == avatar else ' '} {k} {v}"
+              for k, v in AVATAR_FACETS.items()]
+    emit(data, args.json, lines)
+    return 0
+
+
+def _omnicli_legacy(args, name, detail):
+    # 舊 gateway/route/auth 概念收斂：dry-run 預設；--live 未接線 fail-closed。
+    if args.live:
+        print(f"omnicli {name} --live：OmniGateway 未接線（fail-closed，"
+              "不假裝實查）；接線需 DingJun 核准另案", file=sys.stderr)
+        return 3
+    data = {"source_origin": "omnicli", "command": name, "mode": "dry-run",
+            "detail": detail}
+    emit(data, args.json,
+         [f"[5T:Traceable] source_origin=omnicli command={name}",
+          f"  dry-run：{detail}（未實際查詢）"])
+    return 0
+
+
+def cmd_omnicli(args):
+    sub = getattr(args, "omnicli_cmd", None)
+    if sub == "avatar":
+        return _omnicli_avatar(args)
+    if sub == "gateway":
+        return _omnicli_legacy(args, "gateway status",
+                               "將查詢 OmniGateway 狀態（埠號/延遲/健康）")
+    if sub == "route":
+        return _omnicli_legacy(args, "route list", "將列出 Gateway 路由規則")
+    if sub == "auth":
+        present = bool(os.environ.get("JUNAIKEY_OMNIGATEWAY_TOKEN"))
+        return _omnicli_legacy(
+            args, "auth check",
+            f"鑑權變數 JUNAIKEY_OMNIGATEWAY_TOKEN 存在={present}"
+            "（只 metadata，不讀值）")
+    return _omnicli_overview(args)
+
+
 def build_parser():
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--json", action="store_true", help="機器可讀 JSON 輸出")
@@ -590,6 +702,25 @@ def build_parser():
     pd = sub.add_parser("doctor", parents=[common],
                         help="環境/路徑檢查（fail-closed 明示）")
     pd.set_defaults(fn=cmd_doctor)
+
+
+    po = sub.add_parser("omnicli", parents=[common],
+                        help="萬能指令總入口：七鎖/化身/等待決策/巡檢總覽（唯讀）")
+    po.set_defaults(fn=cmd_omnicli, omnicli_cmd=None)
+    osub = po.add_subparsers(dest="omnicli_cmd")
+    pa = osub.add_parser("avatar", parents=[common],
+                         help="OAAK 五化身檢視/切換（--set 持久化）")
+    pa.add_argument("--set", default="", help="切換化身："
+                    "sovereign/architect/strategist/alchemist/auditor")
+    pa.set_defaults(fn=cmd_omnicli)
+    for name, help_text in (("gateway", "OmniGateway 狀態（dry-run 預設）"),
+                            ("route", "Gateway 路由規則（dry-run 預設）"),
+                            ("auth", "鑑權 metadata 檢查（dry-run 預設）")):
+        px = osub.add_parser(name, parents=[common], help=help_text)
+        px.add_argument("--dry-run", action="store_true", help="預演模式（預設）")
+        px.add_argument("--live", action="store_true",
+                        help="實查模式（未接線 fail-closed）")
+        px.set_defaults(fn=cmd_omnicli)
 
     pver = sub.add_parser("version", parents=[common], help="顯示版本")
     pver.set_defaults(fn=cmd_version)

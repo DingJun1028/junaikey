@@ -190,6 +190,35 @@ def main():
         check("總司令台過期快照標 stale warn",
               locks["總司令台"]["state"] == "warn" and "stale" in locks["總司令台"]["detail"])
 
+        # v0.3.0：omnicli 總入口（總覽/avatar 切換/dry-run/live fail-closed）
+        os.environ.pop("JUNAIKEY_AVATAR", None)
+        code, out, _ = run(["omnicli", "--json"])
+        data = json.loads(out)
+        check("omnicli 總覽含七鎖/化身/決策/巡檢",
+              code == 0 and data["locks_total"] == 7
+              and data["avatar"] == "sovereign"
+              and "decisions_pending" in data and "patrol" in data)
+        code, out, _ = run(["omnicli", "avatar", "--set", "architect", "--json"])
+        check("omnicli avatar 切換持久化",
+              code == 0 and json.loads(out)["avatar"] == "architect")
+        code, out, _ = run(["omnicli", "--json"])
+        check("omnicli 總覽讀回切換後化身",
+              json.loads(out)["avatar"] == "architect")
+        code, out, err = run(["omnicli", "avatar", "--set", "bogus"])
+        check("omnicli avatar 白名單外 exit 2", code == 2)
+        for sub in ("gateway", "route", "auth"):
+            code, out, _ = run(["omnicli", sub])
+            check(f"omnicli {sub} dry-run 預設含 5T 標記",
+                  code == 0 and "dry-run" in out and "source_origin=omnicli" in out)
+            code, out, err = run(["omnicli", sub, "--live"])
+            check(f"omnicli {sub} --live 未接線 fail-closed exit 3",
+                  code == 3 and "fail-closed" in err)
+        os.environ["JUNAIKEY_OMNIGATEWAY_TOKEN"] = secret_marker
+        code, out, err = run(["omnicli", "auth"])
+        check("omnicli auth 只 metadata 不輸出值",
+              code == 0 and "存在=True" in out and secret_marker not in out + err)
+        del os.environ["JUNAIKEY_OMNIGATEWAY_TOKEN"]
+
     print(f"\n{'ALL PASS' if not FAILURES else 'FAILURES: ' + ', '.join(FAILURES)}")
     return 1 if FAILURES else 0
 
