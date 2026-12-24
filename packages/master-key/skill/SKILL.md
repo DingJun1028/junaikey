@@ -1,6 +1,6 @@
 ---
 name: junaikey
-version: 1.3.1
+version: 1.3.2
 description: 萬能元鑰（JunAiKey Master Key）。觸及 JunAiKey／JunAiKey-Dashboard 的任何任務，先旋開七道鎖：知識庫、最佳實踐、記憶庫、金鑰庫、成長、總司令台、萬能筆記；技能用畢以 learn.py 記帳、養熟練度、把驗證過的連續技融合成新技能。觸發詞：/junaikey、萬能元鑰、萬能鑰匙、進 JunAiKey、專案狀態、改版發佈、對話頁、代理、CI、技能紀錄、熟練度、技能融合、學習迴路。
 ---
 
@@ -60,6 +60,11 @@ v1.1.0 的 iSH 路徑（`/var/minis/...`、status.sh、release.sh、check.py）�
 ## GitHub expiring user token（2027-01-05 政策，v1.3.1）
 - 2027-01-05 起新註冊 GitHub App／OAuth app 只發 expiring user token（8 小時＋refresh 6 個月，一次性輪替）；既有 app、已發 token、installation token、PAT 不受影響。現有整合盤點零立即影響（2026-12-23 查證）。
 - 新 app 註冊前先過 `references/github-expiring-user-token.md` 檢查清單：SDK refresh 支援（Octokit OAuth app 有缺口）、成對存庫、並發鎖、bad_refresh_token 重授權路徑、`offline_access` 先測。
+
+## 安全喚醒包裝器（v1.3.2）
+- `scripts/junaikey-awaken.sh`：DingJun 貼入 junaikey.sh v2.0.0 稽核適配的安全子集（借模式不照裝），稽核紀錄見 `references/awaken-wrapper.md`，測試 `scripts/test_awaken.sh`（暫存目錄實跑）。
+- 保留：入口健檢 fail-closed、stdin `</dev/null`、Superpowers 7 階段白名單本機帳本、backend auto（Supabase SSOT、NCB 僅 optional adapter 明示啟用）。
+- 不採用：明文 `.env` 全載入（`--env-file` 拒絕）、寫死個人路徑、唯讀指令載入憑證；金鑰只 metadata，值不讀不回顯。
 
 ## 坑冊（踩過）
 - iSH 時代路徑（`/var/minis/...`、hooks、proxy.py、release.sh）在 Muse 本機全不存在——v1.2.0 已移除，不要照舊技能找檔。
