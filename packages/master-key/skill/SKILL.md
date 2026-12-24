@@ -72,7 +72,7 @@ v1.1.0 的 iSH 路徑（`/var/minis/...`、status.sh、release.sh、check.py）�
 
 ## omnicli 萬能指令總入口（v1.3.7）
 - 舊世代 `cli/omnicli`（OmniGateway 命令介面）盤點收斂為 `junaikey omnicli` 子指令（CLI v0.3.2），規格見 `references/omnicli-spec.md`。
-- `omnicli` 總覽（七鎖／出戰化身／等待決策／巡檢摘要）、`omnicli avatar --set` 切換 OAAK 五化身、`gateway`／`route`／`auth` dry-run 預設，`--live` 實查接線端點對齊原生 MemoryCore（v0.3.2：gateway GET `/health` 優先、404 fallback 舊 `/gateway/status`；route 原生無 `/routes` 時明標上游 API surface；auth 原生 `/health` 公開不可驗證鑑權，auth_valid=null fail-closed exit 3；base 預設 127.0.0.1:8420、Bearer 只用不輸出、3 秒 timeout、不可達 fail-closed exit 3）；auth 只 metadata 不讀值。全域 bin 雙入口：`junaikey` 與 `omnicli` 別名（argv0 分派自動進 omnicli 子指令），暫存 prefix 安裝實測通過；npm 發布另案核准（package private）。
+- `omnicli` 總覽（七鎖／出戰化身／等待決策／巡檢摘要）、`omnicli avatar --set` 切換 OAAK 五化身、`gateway`／`route`／`auth` dry-run 預設，`--live` 實查接線端點對齊原生 MemoryCore（v0.3.2：gateway GET `/health` 優先、404 fallback 舊 `/gateway/status`；route 原生無 `/routes` 時明標上游 API surface（靜態證據、exit 3）；auth 原生 `/health` 公開不可驗證鑑權，auth_valid=null fail-closed exit 3；base 預設 127.0.0.1:8420、Bearer 只用不輸出、3 秒 timeout、不可達 fail-closed exit 3）；auth 只 metadata 不讀值。全域 bin 雙入口：`junaikey` 與 `omnicli` 別名（argv0 分派自動進 omnicli 子指令），暫存 prefix 安裝實測通過；npm 發布另案核准（package private）。
 
 ## 坑冊（踩過）
 - iSH 時代路徑（`/var/minis/...`、hooks、proxy.py、release.sh）在 Muse 本機全不存在——v1.2.0 已移除，不要照舊技能找檔。
