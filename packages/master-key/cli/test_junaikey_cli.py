@@ -237,10 +237,10 @@ def main():
         threading.Thread(target=_srv.serve_forever, daemon=True).start()
         os.environ["JUNAIKEY_OMNIGATEWAY_URL"] = f"http://127.0.0.1:{_srv.server_port}"
         os.environ["JUNAIKEY_OMNIGATEWAY_TOKEN"] = secret_marker
-        for sub, path in (("gateway", "/gateway/status"), ("route", "/routes")):
+        for sub, path in (("gateway", "/health"), ("route", "/routes")):
             code, out, err = run(["omnicli", sub, "--live", "--json"])
             d = json.loads(out)
-            check(f"omnicli {sub} --live 實查 200",
+            check(f"omnicli {sub} --live 實查 200（原生優先）",
                   code == 0 and d["http_status"] == 200
                   and d["payload"]["path"] == path and secret_marker not in out + err)
         code, out, err = run(["omnicli", "auth", "--live", "--json"])
@@ -252,6 +252,58 @@ def main():
               code == 3 and json.loads(out)["auth_valid"] is False)
         del os.environ["JUNAIKEY_OMNIGATEWAY_URL"]
         _srv.shutdown()
+
+        # v0.3.2 端點對齊：原生 mock（僅 /health 公開 200，其餘 404）
+        class _NativeH(BaseHTTPRequestHandler):
+            def do_GET(self):
+                body = json.dumps({"health": "ok", "path": self.path}).encode()
+                self.send_response(200 if self.path == "/health" else 404)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers(); self.wfile.write(body)
+            def log_message(self, *a):
+                pass
+        _nsrv = HTTPServer(("127.0.0.1", 0), _NativeH)
+        threading.Thread(target=_nsrv.serve_forever, daemon=True).start()
+        os.environ["JUNAIKEY_OMNIGATEWAY_URL"] = f"http://127.0.0.1:{_nsrv.server_port}"
+        os.environ["JUNAIKEY_OMNIGATEWAY_TOKEN"] = secret_marker
+        code, out, err = run(["omnicli", "gateway", "--live", "--json"])
+        d = json.loads(out)
+        check("omnicli gateway --live 原生 /health 優先",
+              code == 0 and d["path"] == "/health" and d["fallback"] is False)
+        code, out, err = run(["omnicli", "route", "--live", "--json"])
+        d = json.loads(out)
+        check("omnicli route --live 原生無 /routes 明標 API surface",
+              code == 0 and d["fallback"] is True
+              and "/health" in d["native_api_surface"] and "note" in d)
+        code, out, err = run(["omnicli", "auth", "--live", "--json"])
+        d = json.loads(out)
+        check("omnicli auth --live 公開端點不可驗證 fail-closed",
+              code == 3 and d["auth_valid"] is None
+              and secret_marker not in out + err)
+        del os.environ["JUNAIKEY_OMNIGATEWAY_TOKEN"]
+        del os.environ["JUNAIKEY_OMNIGATEWAY_URL"]
+        _nsrv.shutdown()
+
+        # v0.3.2 端點對齊：舊封裝 mock（/health 404、舊端點 200）fallback
+        class _LegacyH(BaseHTTPRequestHandler):
+            def do_GET(self):
+                ok = self.path in ("/gateway/status", "/routes")
+                body = json.dumps({"path": self.path}).encode()
+                self.send_response(200 if ok else 404)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers(); self.wfile.write(body)
+            def log_message(self, *a):
+                pass
+        _lsrv = HTTPServer(("127.0.0.1", 0), _LegacyH)
+        threading.Thread(target=_lsrv.serve_forever, daemon=True).start()
+        os.environ["JUNAIKEY_OMNIGATEWAY_URL"] = f"http://127.0.0.1:{_lsrv.server_port}"
+        code, out, err = run(["omnicli", "gateway", "--live", "--json"])
+        d = json.loads(out)
+        check("omnicli gateway --live 舊封裝 fallback",
+              code == 0 and d["path"] == "/gateway/status"
+              and d["fallback"] is True)
+        del os.environ["JUNAIKEY_OMNIGATEWAY_URL"]
+        _lsrv.shutdown()
 
         # 全域 bin 別名：argv0=omnicli 自動進 omnicli 子指令
         _argv0 = sys.argv
