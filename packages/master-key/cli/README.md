@@ -1,4 +1,4 @@
-# JunAiKey CLI（萬能元鑰 OmniKey 命令列）v0.2.0
+# JunAiKey CLI（萬能元鑰 OmniKey 命令列）v0.3.1
 
 七鎖對齊的本機 CLI：零依賴（Python 標準庫）、預設唯讀、預設無網路、
 永不輸出任何金鑰值。寫入僅 `learn record`（append-only，與 `skill/scripts/learn.py` 同格式、可互讀）
@@ -39,7 +39,7 @@ Exit code：`0` 成功、`1` doctor/status --strict 發現問題、
 ```bash
 python3 packages/master-key/cli/junaikey.py status
 python3 packages/master-key/cli/junaikey.py doctor --json
-# 或經 package.json bin（npm link / 全域安裝後）：junaikey status
+# 或經 package.json bin（npm link / 全域安裝後）：junaikey status / omnicli（別名自動進 omnicli 子指令）
 ```
 
 測試：`python3 packages/master-key/cli/test_junaikey_cli.py`
