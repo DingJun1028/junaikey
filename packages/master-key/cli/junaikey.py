@@ -30,7 +30,7 @@ import sys
 from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta, timezone
 
-VERSION = "0.3.1"
+VERSION = "0.3.2"
 # 欄位命名與 OmniKey 空間同源（lock/state/detail、version/ci/connection）。
 SECRET_FIELD_HINTS = ("secret", "password", "passwd", "token", "value",
                       "private", "credential", "api_key", "apikey")
@@ -620,28 +620,28 @@ def _omnicli_avatar(args):
     return 0
 
 
-OMNIGATEWAY_PATHS = {"gateway status": "/gateway/status",
-                     "route list": "/routes",
-                     "auth check": "/gateway/status"}
+# 端點對齊（v0.3.2，證據：上游 MemoryCore README API surface）：
+# 原生 Gateway 健康端點 GET /health（Public，免鑑權）；舊封裝
+# /gateway/status、/routes 原生不存在，直連會 404。
+# gateway：/health 優先，404 才 fallback 舊 /gateway/status。
+# route：先試舊 /routes；404 且 /health 200 時明標原生無 routes
+#   端點，回上游 API surface 清單（靜態證據，非實查路由）。
+# auth：先以舊 /gateway/status Bearer 探測；404 時原生 /health 為
+#   公開端點、無法驗證鑑權，auth_valid=null fail-closed exit 3，
+#   不假裝有效。
+OMNIGATEWAY_NATIVE_API = ["/health", "/capture", "/recall", "/search/*",
+                          "/v2/conversation/*", "/v2/atomic/*",
+                          "/v2/scenario/*", "/v2/core/*",
+                          "/v3/conversation/*", "/v3/atomic/*",
+                          "/v3/scenario/*", "/v3/core/*", "/v3/skill/*",
+                          "/v3/meta/*", "/v3/knowledge/*"]
 
 
-def _omnicli_live(args, name):
-    # --live 實查（v0.3.1 接線，證據：舊 cli/omnicli gateway.ts/index.ts）：
-    # GET {JUNAIKEY_OMNIGATEWAY_URL|http://127.0.0.1:8420}/gateway/status|/routes，
-    # Bearer 取自環境變數（只用不輸出），3 秒 timeout，唯讀；
-    # 不可達/非 2xx fail-closed exit 3，不假裝實查。auth 以 status 探測
-    # 鑑權（200 有效、401 無效），不呼叫舊 TDAI 查詢端點。
+def _omnicli_live_get(base, path, token):
     import time
     import urllib.error
     import urllib.request
-    base = os.environ.get("JUNAIKEY_OMNIGATEWAY_URL",
-                          "http://127.0.0.1:8420").rstrip("/")
-    if not base.startswith(("http://", "https://")):
-        print("omnicli --live：JUNAIKEY_OMNIGATEWAY_URL 須 http(s)://"
-              "（fail-closed）", file=sys.stderr)
-        return 3
-    token = os.environ.get("JUNAIKEY_OMNIGATEWAY_TOKEN", "")
-    req = urllib.request.Request(base + OMNIGATEWAY_PATHS[name],
+    req = urllib.request.Request(base + path,
                                  headers={"Authorization": f"Bearer {token}"}
                                  if token else {})
     started = time.monotonic()
@@ -649,27 +649,66 @@ def _omnicli_live(args, name):
         with urllib.request.urlopen(req, timeout=3) as resp:
             status, body = resp.status, resp.read(65536)
     except urllib.error.HTTPError as e:
-        status, body = e.code, b""
-    except (urllib.error.URLError, OSError) as e:
-        print(f"omnicli {name} --live：Gateway 不可達 {base}"
-              f"（{type(e).__name__}，fail-closed，不假裝實查）",
-              file=sys.stderr)
-        return 3
+        status, body = e.code, e.read(65536) if e.fp else b""
     latency_ms = round((time.monotonic() - started) * 1000)
     try:
         payload = json.loads(body) if body else None
     except ValueError:
         payload = None
+    return status, payload, latency_ms
+
+
+def _omnicli_live(args, name):
+    # --live 實查（v0.3.1 接線、v0.3.2 端點對齊原生 /health）：
+    # base JUNAIKEY_OMNIGATEWAY_URL|http://127.0.0.1:8420，Bearer 只用
+    # 不輸出，3 秒 timeout，唯讀 GET；不可達 fail-closed exit 3。
+    import urllib.error
+    base = os.environ.get("JUNAIKEY_OMNIGATEWAY_URL",
+                          "http://127.0.0.1:8420").rstrip("/")
+    if not base.startswith(("http://", "https://")):
+        print("omnicli --live：JUNAIKEY_OMNIGATEWAY_URL 須 http(s)://"
+              "（fail-closed）", file=sys.stderr)
+        return 3
+    token = os.environ.get("JUNAIKEY_OMNIGATEWAY_TOKEN", "")
+    plan = {"gateway status": ["/health", "/gateway/status"],
+            "route list": ["/routes", "/health"],
+            "auth check": ["/gateway/status", "/health"]}[name]
+    try:
+        status, payload, latency_ms = _omnicli_live_get(base, plan[0], token)
+        path, fallback = plan[0], False
+        if status == 404:
+            status, payload, latency_ms = _omnicli_live_get(
+                base, plan[1], token)
+            path, fallback = plan[1], True
+    except (urllib.error.URLError, OSError) as e:
+        print(f"omnicli {name} --live：Gateway 不可達 {base}"
+              f"（{type(e).__name__}，fail-closed，不假裝實查）",
+              file=sys.stderr)
+        return 3
     data = {"source_origin": "omnicli", "command": name, "mode": "live",
-            "url": base, "http_status": status, "latency_ms": latency_ms,
+            "url": base, "path": path, "fallback": fallback,
+            "http_status": status, "latency_ms": latency_ms,
             "token_present": bool(token), "payload": payload}
+    exit_code = 0 if status == 200 else 3
+    if name == "route list" and fallback and status == 200:
+        data["note"] = ("原生 Gateway 無 /routes 端點；以下為上游 README "
+                        "API surface（靜態證據，非實查路由）")
+        data["native_api_surface"] = OMNIGATEWAY_NATIVE_API
     if name == "auth check":
-        data["auth_valid"] = status == 200
+        if fallback:
+            data["auth_valid"] = None
+            data["note"] = ("原生 /health 為公開端點，無法驗證鑑權；"
+                            "舊封裝端點不存在，fail-closed 不假裝有效")
+            exit_code = 3
+        else:
+            data["auth_valid"] = status == 200
     emit(data, args.json,
          [f"[5T:Traceable] source_origin=omnicli command={name}",
-          f"  live：{base}{OMNIGATEWAY_PATHS[name]} HTTP {status}"
-          f"（{latency_ms}ms，token 存在={bool(token)}，值不輸出）"])
-    return 0 if status == 200 else 3
+          f"  live：{base}{path} HTTP {status}"
+          f"（{latency_ms}ms，fallback={fallback}，"
+          f"token 存在={bool(token)}，值不輸出）"]
+         + ([f"  {data['note']}"] if "note" in data else []))
+    return exit_code
 
 
 def _omnicli_legacy(args, name, detail):
