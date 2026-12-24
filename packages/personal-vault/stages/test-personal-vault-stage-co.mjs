@@ -2118,7 +2118,7 @@ throws(()=>coRenew.approveFifteenthDisposalProposal(human,{approvalHash:dispRene
 throws(()=>coRenew.startSixteenthCycle(ai),/只准人類/,"AI不得啟動十六度週期（續存）");
 throws(()=>coRenew.startSixteenthCycle({type:"human",id:""}),/只准人類/,"空actor id拒十六度啟動");
 const cyc16=coRenew.startSixteenthCycle(human);
-ok(cyc16.status==="sixteenth-cycle-active"&&cyc16.decision==="renew-90"&&cyc16.nextReviewDue==="2027-03-22"&&cyc16.weeklyHealth===true&&cyc16.rotationDays===90&&cyc16.timezone==="Asia/Taipei"&&!!cyc16.cycleHash&&cyc16.simulation===true&&cyc16.realCycleStartOccurred===false&&cyc16.applied===false&&cyc16.deleted===false&&cyc16.secretsTouched===false&&cyc16.startedDateTaipei===taipeiDate(new Date(cyc16.startedAt)),"十六度啟動每週健康+90天台北錨定（夾具模擬，真實啟動未發生）");
+ok(cyc16.status==="sixteenth-cycle-active"&&cyc16.decision==="renew-90"&&cyc16.nextReviewDue===addCalendarDays(cyc16.startedDateTaipei,90)&&cyc16.weeklyHealth===true&&cyc16.rotationDays===90&&cyc16.timezone==="Asia/Taipei"&&!!cyc16.cycleHash&&cyc16.simulation===true&&cyc16.realCycleStartOccurred===false&&cyc16.applied===false&&cyc16.deleted===false&&cyc16.secretsTouched===false&&cyc16.startedDateTaipei===taipeiDate(new Date(cyc16.startedAt)),"十六度啟動每週健康+90天台北錨定（夾具模擬，真實啟動未發生）");
 ok(Object.keys(cyc16).every(k=>["status","startedAt","startedDateTaipei","startedBy","decision","nextReviewDue","timezone","weeklyHealth","rotationDays","simulation","evidenceMode","realCycleStartOccurred","applied","deleted","secretsTouched","cycleHash"].includes(k)),"十六度啟動收據 metadata-only");
 ok(coRenew.startSixteenthCycle(human).idempotent===true&&coRenew.startSixteenthCycle(human).cycleHash===cyc16.cycleHash,"十六度啟動冪等同收據");
 const coKeep=new PersonalVaultStageCO({stageCN:stubCO("keep"),now});
@@ -2131,6 +2131,17 @@ const coB=new PersonalVaultStageCO({stageCN:sharedCN,now});
 ok(coB.status().fifteenthDispositionExecuted===true&&coB.executeFifteenthDisposition(human).dispositionHash===dispA.dispositionHash,"替換CO wrapper restore處置冪等同收據");
 ok(coB.startSixteenthCycle(human).status==="sixteenth-cycle-active"&&coA.status().sixteenthCycleStarted===true,"跨實例十六度啟動共用狀態");
 ok(coA.ledger().length===coB.ledger().length&&coB.ledger().some(e=>e.action==="execute-fifteenth-disposition"&&e.actorId===human.id),"替換wrapper帳本共用who/when");
+// #135 Minor-1 回歸：同一 CM 的替換 CN wrapper 上的 CO 共用收據狀態。
+const cnReplacement=new PersonalVaultStageCN({stageCM:cm,now});
+const coReplacement=new PersonalVaultStageCO({stageCN:cnReplacement,now});
+ok(coReplacement.status().fifteenthDispositionExecuted===true&&coReplacement.status().fifteenthDisposalApproved===true,"替換CN wrapper的CO restore處置/核准狀態（#135-1）");
+ok(coReplacement.executeFifteenthDisposition({type:"human",id:"Other"}).dispositionHash===disp15.dispositionHash,"替換CN wrapper處置冪等同收據不分岔（#135-1）");
+ok(coReplacement.approveFifteenthDisposalProposal({type:"human",id:"Other"},{approvalHash:disp15.dispositionHash}).approvalHash===appr15.approvalHash,"替換CN wrapper核准冪等同收據（#135-1）");
+// #135 Minor-2 回歸：keep 且晚於處置到期日啟動，到期=啟動日台北+90 非過去日期。
+const coLate=new PersonalVaultStageCO({stageCN:stubCO("keep"),now:()=>new Date("2027-06-01T04:00:00Z")});
+coLate.executeFifteenthDisposition(human);
+const cycLate=coLate.startSixteenthCycle(human);
+ok(cycLate.startedDateTaipei==="2027-06-01"&&cycLate.nextReviewDue===addCalendarDays(cycLate.startedDateTaipei,90)&&cycLate.nextReviewDue==="2027-08-30"&&cycLate.nextReviewDue>cycLate.startedDateTaipei,"十六度到期啟動日台北+90、晚啟動非過去日期（#135-2）");
 // 跨台北午夜同源（stub 已收尾，now 序列跨界）。
 const coSeq=new PersonalVaultStageCO({stageCN:stubCO("propose-dispose"),now:makeSeqNow()});
 const dispSeq15=coSeq.executeFifteenthDisposition(human);

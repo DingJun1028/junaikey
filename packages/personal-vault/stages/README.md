@@ -61,8 +61,8 @@ CM／CN／CO 路徑僅測試夾具模擬，不宣稱已檢視／已處置／已�
 for f in test-*.mjs; do node "$f" || exit 1; done
 ```
 
-全套（含核心測試）本機實跑 96/96、合計 53,634 assertions PASS
+全套（含核心測試）本機實跑 96/96、合計 53,638 assertions PASS
 （2026-12-24，逐檔加總口徑；來源對帳：52,048（CN 同步後全套，含
-#132 三輪 findings 回歸）＋1,586（CO 第 96 支，含 CN 1,516＋CO 增量 70）
-＝53,634）；required `test` gate 以 `find packages/personal-vault
+#132 三輪 findings 回歸）＋1,590（CO 第 96 支，含 CN 1,516＋CO 增量 70＋#135 findings 回歸 4）
+＝53,638）；required `test` gate 以 `find packages/personal-vault
 -name 'test-*.mjs'` 全跑本目錄測試。

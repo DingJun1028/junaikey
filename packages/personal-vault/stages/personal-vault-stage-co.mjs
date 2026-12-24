@@ -9,16 +9,19 @@
 // 賦值、跨 wrapper WeakMap 共用帳本（承 CN 三輪 findings 教訓）、
 // simulation 由收尾紀錄承接不可升級、metadata-only、不自動刪除。
 import { hashOf } from "./personal-vault-ai.mjs";
-import { validateStageCNSnapshot } from "./personal-vault-stage-cn.mjs";
+import { validateStageCNSnapshot, sharedIdentityOfStageCN } from "./personal-vault-stage-cn.mjs";
+import { addCalendarDays } from "./personal-vault-stage-ch.mjs";
 import { taipeiDate } from "./personal-vault-stage-ci.mjs";
 const clone=(v)=>JSON.parse(JSON.stringify(v));
 const isHuman=(a)=>a?.type==="human"&&typeof a.id==="string"&&a.id.trim().length>0;
 const FORBIDDEN=/^(password|passwd|secret|token|api[_-]?key|key[_-]?value|credential|id[_-]?number|certificate[_-]?number)$/i;
 const isCalendarDate=(v)=>{if(typeof v!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(v))return false;const[y,m,d]=v.split("-").map(Number);const t=new Date(0);t.setUTCFullYear(y,m-1,d);return t.getUTCFullYear()===y&&t.getUTCMonth()===m-1&&t.getUTCDate()===d;};
 const isIsoAt=(v)=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/.test(v)&&!Number.isNaN(Date.parse(v));
-// 跨實例守衛（承 CN #132-1）：同一 CN 的所有 CO wrapper 共用處置／核准／
-// 十六度啟動／審計帳本／seq，替換 wrapper 即 restore，不可各產衝突收據。
-const sharedByCN=new WeakMap();
+// 跨實例守衛（承 CN #132-1、#135 Minor-1）：以 CN 底層 CM 的不透明身分
+// 為 key，同一 CM 的替換 CN wrapper 上的 CO 共用處置／核准／十六度啟動／
+// 審計帳本／seq，替換 wrapper 即 restore，不可各產衝突收據；無身分
+// （stub）時退回以 CN 物件本身為 key。
+const sharedByIdentity=new WeakMap();
 export class PersonalVaultStageCO{
  #cn;#now;#shared;
  get #ledger(){return this.#shared.ledger;}
@@ -31,8 +34,9 @@ export class PersonalVaultStageCO{
  constructor({stageCN,now=()=>new Date()}={}){
   if(!stageCN)throw new Error("須注入 PersonalVaultStageCN");
   this.#cn=stageCN;this.#now=now;
-  if(!sharedByCN.has(stageCN))sharedByCN.set(stageCN,{disposition:null,approval:null,sixteenth:null,ledger:[],seq:0});
-  this.#shared=sharedByCN.get(stageCN);
+  const identity=sharedIdentityOfStageCN(stageCN)??stageCN;
+  if(!sharedByIdentity.has(identity))sharedByIdentity.set(identity,{disposition:null,approval:null,sixteenth:null,ledger:[],seq:0});
+  this.#shared=sharedByIdentity.get(identity);
   const own=new Set(Object.getOwnPropertyNames(PersonalVaultStageCO.prototype));
   const names=new Set([...Object.getOwnPropertyNames(Object.getPrototypeOf(stageCN)),...Object.getOwnPropertyNames(stageCN)]);
   for(const name of names){
@@ -92,7 +96,8 @@ export class PersonalVaultStageCO{
   if(!this.#disposition)throw new Error("十五度週期收尾處置未執行，不可啟動十六度週期（fail-closed）");
   if(this.#disposition.decision==="propose-dispose")throw new Error("十五度週期提議處置未結案，不可啟動十六度週期（fail-closed）");
   const at=this.#now();
-  const cycle={status:"sixteenth-cycle-active",startedAt:at.toISOString(),startedDateTaipei:taipeiDate(at),startedBy:actor.id,decision:this.#disposition.decision,nextReviewDue:this.#disposition.nextReviewDue,timezone:"Asia/Taipei",weeklyHealth:true,rotationDays:90,simulation:this.#disposition.simulation,evidenceMode:this.#disposition.evidenceMode,realCycleStartOccurred:this.#disposition.simulation===false,applied:false,deleted:false,secretsTouched:false};
+  const startedDateTaipei=taipeiDate(at); // 到期以啟動日台北錨定+90（#135 Minor-2），不複製處置到期日（keep/晚啟動會成過去日期）
+  const cycle={status:"sixteenth-cycle-active",startedAt:at.toISOString(),startedDateTaipei,startedBy:actor.id,decision:this.#disposition.decision,nextReviewDue:addCalendarDays(startedDateTaipei,90),timezone:"Asia/Taipei",weeklyHealth:true,rotationDays:90,simulation:this.#disposition.simulation,evidenceMode:this.#disposition.evidenceMode,realCycleStartOccurred:this.#disposition.simulation===false,applied:false,deleted:false,secretsTouched:false};
   cycle.cycleHash=hashOf(cycle);
   this.#log(actor,"start-sixteenth-cycle",{result:"active",simulation:cycle.simulation,cycleHash:cycle.cycleHash},at);
   this.#sixteenth=cycle;

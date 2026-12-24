@@ -19,6 +19,10 @@ const isCalendarDate=(v)=>{if(typeof v!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(v
 // 跨實例守衛（CodeRabbit #132-1）：同一 CM 的所有 CN wrapper 共用檢視/收尾狀態，
 // 替換 wrapper 即 restore 已登記決定（含 renew-90 新日期），不可各產衝突收據。
 const sharedByCM=new WeakMap(); // 決定/收尾/審計帳本/seq 皆共用，替換 wrapper 保留 who/when（#132 增量-2）
+const identityByCM=new WeakMap();const identityByCN=new WeakMap();
+// 下一階段（CO）以此不透明身分共用收據狀態：同一 CM 的替換 CN wrapper
+// 對應同一身分，不暴露 CM 本體（#135 Minor-1）。
+export function sharedIdentityOfStageCN(cn){return identityByCN.get(cn)??null;}
 export class PersonalVaultStageCN{
  #cm;#now;#shared;
  get #ledger(){return this.#shared.ledger;}
@@ -31,6 +35,8 @@ export class PersonalVaultStageCN{
   this.#cm=stageCM;this.#now=now;
   if(!sharedByCM.has(stageCM))sharedByCM.set(stageCM,{review:null,closeout:null,ledger:[],seq:0});
   this.#shared=sharedByCM.get(stageCM);
+  if(!identityByCM.has(stageCM))identityByCM.set(stageCM,{});
+  identityByCN.set(this,identityByCM.get(stageCM));
   const own=new Set(Object.getOwnPropertyNames(PersonalVaultStageCN.prototype));
   const names=new Set([...Object.getOwnPropertyNames(Object.getPrototypeOf(stageCM)),...Object.getOwnPropertyNames(stageCM)]);
   for(const name of names){
