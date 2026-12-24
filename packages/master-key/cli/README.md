@@ -1,4 +1,4 @@
-# JunAiKey CLI（萬能元鑰 OmniKey 命令列）v0.3.1
+# JunAiKey CLI（萬能元鑰 OmniKey 命令列）v0.3.2
 
 七鎖對齊的本機 CLI：零依賴（Python 標準庫）、預設唯讀、預設無網路、
 永不輸出任何金鑰值。寫入僅 `learn record`（append-only，與 `skill/scripts/learn.py` 同格式、可互讀）
