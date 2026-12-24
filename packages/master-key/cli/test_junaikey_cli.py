@@ -253,6 +253,24 @@ def main():
         del os.environ["JUNAIKEY_OMNIGATEWAY_URL"]
         _srv.shutdown()
 
+        # 全域 bin 別名：argv0=omnicli 自動進 omnicli 子指令
+        _argv0 = sys.argv
+        try:
+            sys.argv = ["omnicli", "--json"]
+            _out = io.StringIO()
+            with redirect_stdout(_out):
+                _code = junaikey.main()
+            check("omnicli bin 別名分派總覽",
+                  _code == 0 and json.loads(_out.getvalue())["source_origin"] == "omnicli")
+            sys.argv = ["omnicli", "avatar", "--json"]
+            _out = io.StringIO()
+            with redirect_stdout(_out):
+                _code = junaikey.main()
+            check("omnicli bin 別名 avatar",
+                  _code == 0 and "avatar" in json.loads(_out.getvalue()))
+        finally:
+            sys.argv = _argv0
+
     print(f"\n{'ALL PASS' if not FAILURES else 'FAILURES: ' + ', '.join(FAILURES)}")
     return 1 if FAILURES else 0
 
