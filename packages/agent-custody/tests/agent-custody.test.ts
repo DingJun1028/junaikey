@@ -64,8 +64,10 @@ test("密鑰參數只留 commitment、明文不進收據", () => {
   assert.match(s.apiKey, /^commitment:[0-9a-f]{64}$/);
   assert.ok(!JSON.stringify(s).includes("sk-live-123"));
   const log = new CustodyLog(keys);
-  const { receipt } = log.check({ kind: "mcp", target: "x.y", params: { token: "abc" } });
-  assert.ok(!JSON.stringify(receipt).includes("abc"));
+  // 用夠長的唯一哨兵值：短字串（如 "abc"）會隨機出現在收據的雜湊/簽章中造成 flaky。
+  const sentinel = "sk-live-sentinel-9f27c1-do-not-leak";
+  const { receipt } = log.check({ kind: "mcp", target: "x.y", params: { token: sentinel } });
+  assert.ok(!JSON.stringify(receipt).includes(sentinel));
 });
 
 test("file-edit 密鑰檔命中、一般檔允許", () => {
