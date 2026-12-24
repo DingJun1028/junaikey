@@ -210,14 +210,48 @@ def main():
             code, out, _ = run(["omnicli", sub])
             check(f"omnicli {sub} dry-run 預設含 5T 標記",
                   code == 0 and "dry-run" in out and "source_origin=omnicli" in out)
+            os.environ["JUNAIKEY_OMNIGATEWAY_URL"] = "http://127.0.0.1:9"
             code, out, err = run(["omnicli", sub, "--live"])
-            check(f"omnicli {sub} --live 未接線 fail-closed exit 3",
+            check(f"omnicli {sub} --live 不可達 fail-closed exit 3",
                   code == 3 and "fail-closed" in err)
+            del os.environ["JUNAIKEY_OMNIGATEWAY_URL"]
         os.environ["JUNAIKEY_OMNIGATEWAY_TOKEN"] = secret_marker
         code, out, err = run(["omnicli", "auth"])
         check("omnicli auth 只 metadata 不輸出值",
               code == 0 and "存在=True" in out and secret_marker not in out + err)
         del os.environ["JUNAIKEY_OMNIGATEWAY_TOKEN"]
+
+        # --live 接線：本機 mock Gateway 實查（v0.3.1）
+        import threading
+        from http.server import BaseHTTPRequestHandler, HTTPServer
+        class _H(BaseHTTPRequestHandler):
+            def do_GET(self):
+                ok = self.headers.get("Authorization") == "Bearer " + secret_marker
+                body = json.dumps({"health": "ok", "path": self.path}).encode()
+                self.send_response(200 if ok else 401)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers(); self.wfile.write(body)
+            def log_message(self, *a):
+                pass
+        _srv = HTTPServer(("127.0.0.1", 0), _H)
+        threading.Thread(target=_srv.serve_forever, daemon=True).start()
+        os.environ["JUNAIKEY_OMNIGATEWAY_URL"] = f"http://127.0.0.1:{_srv.server_port}"
+        os.environ["JUNAIKEY_OMNIGATEWAY_TOKEN"] = secret_marker
+        for sub, path in (("gateway", "/gateway/status"), ("route", "/routes")):
+            code, out, err = run(["omnicli", sub, "--live", "--json"])
+            d = json.loads(out)
+            check(f"omnicli {sub} --live 實查 200",
+                  code == 0 and d["http_status"] == 200
+                  and d["payload"]["path"] == path and secret_marker not in out + err)
+        code, out, err = run(["omnicli", "auth", "--live", "--json"])
+        check("omnicli auth --live 有效",
+              code == 0 and json.loads(out)["auth_valid"] is True)
+        del os.environ["JUNAIKEY_OMNIGATEWAY_TOKEN"]
+        code, out, err = run(["omnicli", "auth", "--live", "--json"])
+        check("omnicli auth --live 無 token 401 exit 3",
+              code == 3 and json.loads(out)["auth_valid"] is False)
+        del os.environ["JUNAIKEY_OMNIGATEWAY_URL"]
+        _srv.shutdown()
 
     print(f"\n{'ALL PASS' if not FAILURES else 'FAILURES: ' + ', '.join(FAILURES)}")
     return 1 if FAILURES else 0
