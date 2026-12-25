@@ -1,5 +1,6 @@
 ---
 name: oa-team-soul-canon
+version: 1.0.0-junaikey.1
 category: autonomous-ai-agents
 description: OA-Team 30 靈魂核心聖典：5T 協定、30 矩陣、協作缺口補齊、AI Station 生產線與進化框架。
 tags: [soul, swarm, 5t, oa-team, best-practice, esggo, ai-station, entropy]
