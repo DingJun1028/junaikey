@@ -7,7 +7,7 @@
 // 單次 now() 同源、log 成功後才賦值、跨 wrapper WeakMap 共用帳本（承
 // CN／CO／CP 教訓）、simulation 承接運轉不可升級、metadata-only。
 import { hashOf } from "./personal-vault-ai.mjs";
-import { validateStageCPSnapshot, sharedIdentityOfStageCP } from "./personal-vault-stage-cp.mjs";
+import { validateStageCPSnapshot, sharedIdentityOfStageCP, guardWeeklyOpsInPlace, freezeStageCPOps } from "./personal-vault-stage-cp.mjs";
 import { taipeiDate } from "./personal-vault-stage-ci.mjs";
 const clone=(v)=>JSON.parse(JSON.stringify(v));
 const isHuman=(a)=>a?.type==="human"&&typeof a.id==="string"&&a.id.trim().length>0;
@@ -34,6 +34,9 @@ export class PersonalVaultStageCQ{
   const identity=sharedIdentityOfStageCP(stageCP)??stageCP;
   if(!sharedByIdentity.has(identity))sharedByIdentity.set(identity,{seal:null,pkg:null,archive:null,ledger:[],seq:0});
   this.#shared=sharedByIdentity.get(identity);identityByCQ.set(this,identity);
+  // 保留／替換的 CP wrapper 同受封印凍結（#148 follow-up Major）：原地守衛
+  // 注入 CP 的運轉方法，封印或確認書後保留參考呼叫亦拒（fail-closed）。
+  guardWeeklyOpsInPlace(stageCP,()=>this.#seal!==null||stageCP.sixteenthCertificateIssued===true,"十六度週期確認書／封印後運轉凍結，保留的 CP 運轉不可再呼叫（fail-closed）");
   const own=new Set(Object.getOwnPropertyNames(PersonalVaultStageCQ.prototype));
   const names=new Set([...Object.getOwnPropertyNames(Object.getPrototypeOf(stageCP)),...Object.getOwnPropertyNames(stageCP)]);
   for(const name of names){
@@ -89,6 +92,7 @@ export class PersonalVaultStageCQ{
   const seal={status:"sixteenth-sealed",sealedAt:at.toISOString(),sealedDateTaipei:taipeiDate(at),sealedBy:actor.id,sixteenthWeeklyRuns:cert.sixteenthWeeklyRuns,sixteenthCertificateHash:cert.certificateHash,archiveHash:hashOf(archive),timezone:"Asia/Taipei",simulation,evidenceMode:simulation?"fixture-simulation":"real",realSealOccurred:simulation===false,deleted:false,secretsTouched:false};
   seal.sealHash=hashOf(seal);
   this.#log(actor,"seal-sixteenth-archive",{result:"sealed",simulation,sealHash:seal.sealHash,archiveHash:seal.archiveHash},at);
+  freezeStageCPOps(this.#cp); // 封印凍結寫入 CP 共用狀態，保留底層參考同受約束
   this.#archive=archive;this.#seal=seal; // log 成功後才賦值
   return clone(seal);}
  exportSixteenthEvidencePackage(actor,{expectedArchiveHash=null}={}){if(!isHuman(actor))throw new Error("十六度週期存證包匯出只准人類（fail-closed）");
@@ -100,7 +104,7 @@ export class PersonalVaultStageCQ{
   const at=this.#now();at.toISOString();
   const pkg={status:"sixteenth-evidence-package",exportedAt:at.toISOString(),exportedDateTaipei:taipeiDate(at),exportedBy:actor.id,sixteenthWeeklyRuns:this.#seal.sixteenthWeeklyRuns,sixteenthCertificateHash:this.#seal.sixteenthCertificateHash,archiveHash:this.#seal.archiveHash,sealHash:this.#seal.sealHash,timezone:"Asia/Taipei",simulation,evidenceMode:simulation?"fixture-simulation":"real",realExportOccurred:simulation===false,applied:false,sent:false,autoSent:false,deleted:false,secretsTouched:false};
   pkg.packageHash=hashOf(pkg);
-  this.#log(actor,"export-sixteenth-evidence",{result:"exported",simulation,packageHash:pkg.packageHash},at);
+  this.#log(actor,"export-sixteenth-evidence",{result:"exported",simulation,packageHash:pkg.packageHash,sealHash:pkg.sealHash,archiveHash:pkg.archiveHash},at);
   this.#pkg=pkg;
   return clone(pkg);}
  status(){const a=this.#cp.status();const simulation=this.#seal?.simulation??null;
@@ -139,6 +143,17 @@ export function validateStageCQSnapshot(snap){const walk=(v,p)=>{if(Array.isArra
   else if(entries.length)throw new Error(`快照不一致：未${label}但帳本有條目（fail-closed）`);};
  checkEntries("seal-sixteenth-archive",snap.status.sixteenthSealed,"封印");
  checkEntries("export-sixteenth-evidence",snap.status.sixteenthPackageExported,"匯出");
+ // 封印憑證 hash 須與帳本確認書條目一致（#148 follow-up Minor）。
+ if(snap.status.sixteenthSealed){
+  const certEntries=snap.ledger.filter(e=>e?.action==="sixteenth-certificate");
+  if(certEntries.length!==1||certEntries[0].certificateHash!==snap.status.sixteenthSealedCertificateHash)throw new Error("快照不一致：封印確認書雜湊與帳本 sixteenth-certificate 條目 certificateHash 不符（fail-closed）");
+  const sealEntry=snap.ledger.find(e=>e?.action==="seal-sixteenth-archive");
+  if(typeof sealEntry?.sealHash!=="string"||!sealEntry.sealHash||typeof sealEntry?.archiveHash!=="string"||!sealEntry.archiveHash)throw new Error("快照不一致：帳本封印條目須綁 sealHash／archiveHash（fail-closed）");
+  if(snap.status.sixteenthPackageExported){
+   const exportEntry=snap.ledger.find(e=>e?.action==="export-sixteenth-evidence");
+   if(exportEntry?.sealHash!==sealEntry.sealHash||exportEntry?.archiveHash!==sealEntry.archiveHash)throw new Error("快照不一致：帳本匯出條目 sealHash／archiveHash 與封印條目不符（fail-closed）");
+  }
+ }
  const cpStatus={...snap.status,stage:"CP"};
  const base=validateStageCPSnapshot({...snap,stage:"CP",status:cpStatus,statusHash:hashOf(cpStatus)});
  return{...base,sixteenthSealed:snap.status.sixteenthSealed,sixteenthPackageExported:snap.status.sixteenthPackageExported,ledgerCount:snap.ledger.length};}
