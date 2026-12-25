@@ -1,6 +1,6 @@
 ---
 name: junaikey
-version: 1.3.8
+version: 1.3.9
 description: 萬能元鑰（JunAiKey Master Key）。觸及 JunAiKey／JunAiKey-Dashboard 的任何任務，先旋開七道鎖：知識庫、最佳實踐、記憶庫、金鑰庫、成長、總司令台、萬能筆記；技能用畢以 learn.py 記帳、養熟練度、把驗證過的連續技融合成新技能。觸發詞：/junaikey、萬能元鑰、萬能鑰匙、進 JunAiKey、專案狀態、改版發佈、對話頁、代理、CI、技能紀錄、熟練度、技能融合、學習迴路。
 ---
 
@@ -80,3 +80,7 @@ v1.1.0 的 iSH 路徑（`/var/minis/...`、status.sh、release.sh、check.py）�
 - Dashboard 靜態抓取三欄全「—」：JS 未執行不等於空殼、也不等於正常，渲染真值需瀏覽器驗證後才可宣稱。
 - GitHub MCP 輪詢 checks 會遇 429：減量查詢、等待恢復，不換帳號規避。
 - 大檔分段寫；疑字元用 `ord()` 驗。
+
+## 管理手冊（v1.3.9，技能管理五項）
+- 完整見 `references/management-playbook.md`：①能管理技能（註冊/版本/盤點）②知道技能參數（名稱/版本/觸發/輸入輸出/邊界/核准門）③如何強化技能（評分與強化路徑）④集成已知內容 ⑤優化強化並缺口補齊（門分級 P0–P3、最佳選項第一）。
+- CLI v0.3.3：`junaikey skills [--json]` 唯讀實盤點 custom-skills（69 技能、參數齊全 69/69，2026-12-25 實查）；`gaps` 輸出加 gate_tier 並依門級排序。
