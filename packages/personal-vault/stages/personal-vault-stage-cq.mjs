@@ -45,20 +45,21 @@ export class PersonalVaultStageCQ{
    if(name.endsWith("Plan")&&!name.toLowerCase().endsWith("retentionplan")){
     this[name]=(opts={})=>this.sixteenthArchivePlan(opts);continue;}
    const readonly=name==="anomalyDrafts"||name.toLowerCase().endsWith("retentionplan");
-   this[name]=(...a)=>{const at=readonly?null:this.#now();if(at)at.toISOString();const out=stageCP[name](...a);
+   const ops=name==="weeklyOpsExecute"||name.endsWith("WeeklyOps");
+   this[name]=(...a)=>{if(ops&&(this.#seal||this.#cp.sixteenthCertificateIssued))throw new Error("十六度週期確認書／封印後運轉凍結，委派運轉不可再呼叫（fail-closed）");const at=readonly?null:this.#now();if(at)at.toISOString();const out=stageCP[name](...a);
     if(!readonly)this.#log(a[0],name,out?.idempotent===true?{result:"idempotent",idempotent:true}:{result:"ok"},at);return out;};
   }
  }
  #log(actor,action,detail={},at=null){const atIso=(at??this.#now()).toISOString();this.#ledger.push({seq:++this.#shared.seq,at:atIso,actorType:actor?.type??null,actorId:typeof actor?.id==="string"?actor.id:null,action,...detail});} // 時間戳先建、seq 後推進
  ledger(){return clone(this.#ledger);}
- mergedLedger(){const base=typeof this.#cp.mergedLedger==="function"?this.#cp.mergedLedger():this.#cp.ledger();return[...base,...this.#ledger].map((e,i)=>({...e,seq:i+1}));}
+ mergedLedger(){const base=typeof this.#cp.mergedLedger==="function"?this.#cp.mergedLedger():this.#cp.ledger();return[...base,...this.#ledger].map((e,i)=>({...clone(e),seq:i+1}));}
  get sixteenthSealed(){return this.#seal!==null;}
  get sixteenthPackageExported(){return this.#pkg!==null;}
  #simulation(){const s=this.#cp.status?.();return s?.sixteenthOpsSimulation??null;}
  sixteenthArchivePlan(opts={}){const p=this.#cp.sixteenthOpsPlan(opts);
   const today=isCalendarDate(p.todayTaipei)?p.todayTaipei:taipeiDate(this.#now());
   const simulation=this.#seal?.simulation??null;
-  return{...p,stage:"CQ",timezone:"Asia/Taipei",todayTaipei:today,sixteenthSealed:this.sixteenthSealed,sixteenthPackageExported:this.sixteenthPackageExported,canSeal:!!p.sixteenthCertificateIssued&&!this.sixteenthSealed,canSealSixteenthArchive:!!p.sixteenthCertificateIssued&&!this.sixteenthSealed,canExport:this.sixteenthSealed&&!this.sixteenthPackageExported,canExportSixteenthPackage:this.sixteenthSealed&&!this.sixteenthPackageExported,sixteenthArchiveSimulation:simulation,realSixteenthSealOccurred:this.sixteenthSealed&&simulation===false,realSixteenthExportOccurred:this.sixteenthPackageExported&&simulation===false,triggered:false,proposalCreated:false,autoSent:false,autoDelete:false,deleted:false,secretsTouched:false,
+  return{...p,stage:"CQ",timezone:"Asia/Taipei",todayTaipei:today,sixteenthSealed:this.sixteenthSealed,sixteenthPackageExported:this.sixteenthPackageExported,canSeal:!!p.sixteenthCertificateIssued&&!this.sixteenthSealed,canSealSixteenthArchive:!!p.sixteenthCertificateIssued&&!this.sixteenthSealed,canExport:this.sixteenthSealed&&!this.sixteenthPackageExported,canExportSixteenthPackage:this.sixteenthSealed&&!this.sixteenthPackageExported,canRunWeeklyOps:!this.sixteenthSealed&&!p.sixteenthCertificateIssued&&p.canRunWeeklyOps===true,canRunSixteenthOps:!this.sixteenthSealed&&!p.sixteenthCertificateIssued&&p.canRunSixteenthOps===true,sixteenthArchiveSimulation:simulation,realSixteenthSealOccurred:this.sixteenthSealed&&simulation===false,realSixteenthExportOccurred:this.sixteenthPackageExported&&simulation===false,triggered:false,proposalCreated:false,autoSent:false,autoDelete:false,deleted:false,secretsTouched:false,
   next:this.#pkg?"十六度週期存證包已匯出（每週健康＋90 天輪換／保存檢視）":this.#seal?"匯出十六度週期存證包（核對封印雜湊）":p.sixteenthCertificateIssued?"人類封印十六度週期存證":p.next};}
  sixteenthOpsPlan(opts={}){return this.sixteenthArchivePlan(opts);}
  executeStep(actor,itemId,step,payload={}){if(Array.isArray(itemId))throw new Error("逐項執行，不准批次（fail-closed）");

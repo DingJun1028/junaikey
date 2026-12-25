@@ -2358,6 +2358,17 @@ ok(cqB.status().sixteenthSealed===true&&cqB.sealSixteenthArchive(human).sealHash
 const cpReplCQ=new PersonalVaultStageCP({stageCO:coRenew,now});
 const cqReplacement=new PersonalVaultStageCQ({stageCP:cpReplCQ,now});
 ok(cqReplacement.status().sixteenthPackageExported===true&&cqReplacement.exportSixteenthEvidencePackage(human).packageHash===pkg16.packageHash,"替換CP wrapper的CQ restore封印匯出");
+// CodeRabbit #148 回歸：封印後委派運轉／保留 CP wrapper 凍結、canRun false、mergedLedger 深拷貝。
+throws(()=>cq.weeklyOpsExecute(human),/凍結/,"封印後CQ委派weeklyOpsExecute凍結拒");
+let earlierOpsCalled=false;const cqEarlierOps=new PersonalVaultStageCQ({stageCP:{sixteenthCertificateIssued:true,fifteenthWeeklyOps:()=>{earlierOpsCalled=true;},sixteenthOpsPlan:()=>({todayTaipei:"2026-12-22",sixteenthCertificateIssued:true,canRunWeeklyOps:true,canRunSixteenthOps:true,next:"fixture"}),status:()=>({sixteenthOpsSimulation:true}),ledger:()=>[],mergedLedger:()=>[]},now});
+throws(()=>cqEarlierOps.fifteenthWeeklyOps(human),/凍結/,"確認書後CQ委派較早WeeklyOps凍結拒");
+ok(earlierOpsCalled===false&&cqEarlierOps.sixteenthArchivePlan().canRunWeeklyOps===false,"凍結委派未呼叫底層且計畫canRun false");
+throws(()=>cp.sixteenthWeeklyOps(human),/凍結/,"封印後保留CP wrapper運轉凍結拒");
+throws(()=>cp.weeklyOpsExecute(human),/凍結/,"封印後保留CP委派weeklyOpsExecute凍結拒");
+ok(cq.sixteenthArchivePlan().canRunWeeklyOps===false&&cq.sixteenthArchivePlan().canRunSixteenthOps===false,"封印後計畫canRun宣告false");
+const mergedCQ=cq.mergedLedger();const nestedCQ=mergedCQ.find(e=>Array.isArray(e.acknowledgedOps));
+if(nestedCQ)nestedCQ.acknowledgedOps.push("tampered");
+ok(!JSON.stringify(cq.mergedLedger()).includes("tampered")&&!JSON.stringify(cp.mergedLedger()).includes("tampered"),"mergedLedger深拷貝竄改不回寫帳本");
 // stub：計數偏離確認書拒封印、todayTaipei 分離、跨午夜、時鐘失敗、冪等透傳。
 const stubCQ=(over={})=>({sixteenthCycleStarted:true,sixteenthCertificateIssued:true,anomalyDrafts:()=>[],sixteenthOpsPlan:()=>({stage:"CP",todayTaipei:over.today??"2026-12-22",sixteenthCycleStarted:true,sixteenthCertificateIssued:true,simulation:true,realSixteenthCycleStartOccurred:false,next:"fixture-next"}),fifteenthRetentionPlan:()=>({status:"active",reviewDue:"2026-12-22",autoDelete:false}),status:()=>({stage:"CP",sixteenthCycleStarted:true,sixteenthReviewed:true,sixteenthCertificateIssued:true,sixteenthWeeklyRuns:over.runs??2,sixteenthOpsSimulation:true}),sixteenthCertificate:()=>({certificateHash:"fixture-cert16",sixteenthReviewHash:"fixture-rev16",sixteenthWeeklyRuns:over.certRuns??2}),ledger:()=>[],mergedLedger:()=>[]});
 throws(()=>new PersonalVaultStageCQ({stageCP:stubCQ({runs:3,certRuns:2}),now}).sealSixteenthArchive(human),/計數與確認書不符/,"運轉計數偏離確認書拒封印");
