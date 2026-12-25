@@ -30,7 +30,7 @@ import sys
 from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta, timezone
 
-VERSION = "0.3.2"
+VERSION = "0.3.3"
 # 欄位命名與 OmniKey 空間同源（lock/state/detail、version/ci/connection）。
 SECRET_FIELD_HINTS = ("secret", "password", "passwd", "token", "value",
                       "private", "credential", "api_key", "apikey")
@@ -458,14 +458,20 @@ GAP_FIXES = {
 }
 
 
+GATE_TIERS = {"金鑰庫": "P0", "最佳實踐": "P1", "總司令台": "P1",
+              "知識庫": "P2", "記憶庫": "P2", "萬能筆記": "P2", "成長": "P3"}
+
+
 def cmd_gaps(args):
     locks = lock_status()
     gaps = [{"lock": i["lock"], "state": i["state"], "detail": i["detail"],
+             "gate_tier": GATE_TIERS.get(i["lock"], "P2"),
              "fix": GAP_FIXES.get(i["lock"], "重跑 status 複驗")}
             for i in locks if i["state"] != "ok"]
+    gaps.sort(key=lambda g: g["gate_tier"])  # 最佳選項（最高門級）第一
     lines = [f"JunAiKey 缺口彙總：{len(gaps)} 項（七鎖 {7 - len(gaps)} ok）"]
     for g in gaps:
-        lines.append(f"  [{g['state']:>7}] {g['lock']}：{g['detail']}")
+        lines.append(f"  [{g['gate_tier']}] [{g['state']:>7}] {g['lock']}：{g['detail']}")
         lines.append(f"           修復：{g['fix']}")
     if not gaps:
         lines.append("  無缺口：七鎖全 ok（判定皆有實查證據，非表面轉 ok）")
@@ -473,6 +479,57 @@ def cmd_gaps(args):
           "ok_count": 7 - len(gaps)}, args.json, lines)
     return 1 if gaps else 0
 
+
+
+# ---------- skills（技能管理盤點，唯讀實盤點不補造） ----------
+
+def skills_dir():
+    return _env("JUNAIKEY_SKILLS_DIR",
+                os.path.expanduser("~/workspace/custom-skills"))
+
+
+def skill_inventory():
+    root = skills_dir()
+    if not os.path.isdir(root):
+        return None
+    rows = []
+    for slug in sorted(os.listdir(root)):
+        path = os.path.join(root, slug, "SKILL.md")
+        if not os.path.isfile(path):
+            continue
+        with open(path, encoding="utf-8", errors="ignore") as f:
+            head = f.read(4096)
+        fm = head.split("---")[1] if head.startswith("---") and head.count("---") >= 2 else ""
+        fields = {}
+        for line in fm.splitlines():
+            if ":" in line and not line.startswith((" ", "-")):
+                k, _, v = line.partition(":")
+                fields[k.strip()] = v.strip().strip('"')
+        gaps = [k for k in ("name", "version", "description") if not fields.get(k)]
+        score = 3 - len(gaps)
+        score += os.path.isdir(os.path.join(root, slug, "references"))
+        score += os.path.isdir(os.path.join(root, slug, "scripts"))
+        rows.append({"slug": slug, "name": fields.get("name"),
+                     "version": fields.get("version"), "score": score,
+                     "gaps": gaps})
+    return rows
+
+
+def cmd_skills(args):
+    rows = skill_inventory()
+    if rows is None:
+        print(f"技能目錄不存在：{skills_dir()}（fail-closed，不補造）",
+              file=sys.stderr)
+        return 3
+    incomplete = [r for r in rows if r["gaps"]]
+    lines = [f"JunAiKey 技能盤點：{len(rows)} 技能，參數齊全 "
+             f"{len(rows) - len(incomplete)}/{len(rows)}（唯讀實盤點）"]
+    for r in rows:
+        lines.append(f"  {r['slug']} {r['version'] or '?'} score={r['score']}"
+                     + (f" 缺口:{','.join(r['gaps'])}" if r["gaps"] else ""))
+    emit({"version": VERSION, "skills": rows, "total": len(rows),
+          "incomplete": len(incomplete)}, args.json, lines)
+    return 1 if incomplete else 0
 
 # ---------- doctor（環境檢查，fail-closed 明示） ----------
 
@@ -782,6 +839,10 @@ def build_parser():
     pg = sub.add_parser("gaps", parents=[common],
                         help="缺口彙總與修復步驟（status→gaps→修復→status 一條龍）")
     pg.set_defaults(fn=cmd_gaps)
+
+    pk = sub.add_parser("skills", parents=[common],
+                        help="技能管理盤點：註冊/版本/參數缺口（唯讀實盤點）")
+    pk.set_defaults(fn=cmd_skills)
 
     pv = sub.add_parser("vault", parents=[common],
                         help="金鑰庫 metadata 唯讀（筆數/到期，永不輸出金鑰值）")
