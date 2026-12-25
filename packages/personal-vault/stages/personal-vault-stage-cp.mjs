@@ -19,6 +19,9 @@ const isIsoAt=(v)=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.
 // 跨實例守衛（承 CN #132-1、CO #135-1）：以 CO 不透明身分為 key，同一
 // 身分的替換 CO wrapper 上的 CP 共用運轉計數／檢視／確認書／帳本／seq。
 const sharedByIdentity=new WeakMap();
+const identityByCP=new WeakMap();
+// 下一階段（CQ）以此不透明身分共用封印狀態：同一 CO 身分的替換 CP wrapper 對應同一身分。
+export function sharedIdentityOfStageCP(cp){return identityByCP.get(cp)??null;}
 export class PersonalVaultStageCP{
  #co;#now;#shared;
  get #ledger(){return this.#shared.ledger;}
@@ -33,7 +36,7 @@ export class PersonalVaultStageCP{
   this.#co=stageCO;this.#now=now;
   const identity=sharedIdentityOfStageCO(stageCO)??stageCO;
   if(!sharedByIdentity.has(identity))sharedByIdentity.set(identity,{runs:0,review:null,certificate:null,ledger:[],seq:0});
-  this.#shared=sharedByIdentity.get(identity);
+  this.#shared=sharedByIdentity.get(identity);identityByCP.set(this,identity);
   const own=new Set(Object.getOwnPropertyNames(PersonalVaultStageCP.prototype));
   const names=new Set([...Object.getOwnPropertyNames(Object.getPrototypeOf(stageCO)),...Object.getOwnPropertyNames(stageCO)]);
   for(const name of names){
@@ -45,12 +48,14 @@ export class PersonalVaultStageCP{
    if(name.endsWith("Plan")&&!name.toLowerCase().endsWith("retentionplan")){
     this[name]=(opts={})=>this.sixteenthOpsPlan(opts);continue;}
    const readonly=name==="anomalyDrafts"||name.toLowerCase().endsWith("retentionplan");
-   this[name]=(...a)=>{const at=readonly?null:this.#now();if(at)at.toISOString();const out=stageCO[name](...a);
+   const ops=name==="weeklyOpsExecute"||name.endsWith("WeeklyOps");
+   this[name]=(...a)=>{if(ops&&(this.#review||this.#certificate))throw new Error("十六度週期檢視／確認書後運轉凍結，委派運轉不可再呼叫（fail-closed）");const at=readonly?null:this.#now();if(at)at.toISOString();const out=stageCO[name](...a);
     if(!readonly)this.#log(a[0],name,out?.idempotent===true?{result:"idempotent",idempotent:true}:{result:"ok"},at);return out;};
   }
  }
  #log(actor,action,detail={},at=null){const atIso=(at??this.#now()).toISOString();this.#ledger.push({seq:++this.#shared.seq,at:atIso,actorType:actor?.type??null,actorId:typeof actor?.id==="string"?actor.id:null,action,...detail});} // 時間戳先建、seq 後推進
  ledger(){return clone(this.#ledger);}
+ mergedLedger(){const base=typeof this.#co.mergedLedger==="function"?this.#co.mergedLedger():this.#co.ledger();return[...base,...this.#ledger].map((e,i)=>({...clone(e),seq:i+1}));} // CN+CO+CP 合併帳本（CQ 快照用）
  get sixteenthReviewed(){return this.#review!==null;}
  get sixteenthCertificateIssued(){return this.#certificate!==null;}
  #simulation(){const s=this.#co.status?.();return s?.fifteenthDispositionSimulation??null;}
@@ -59,7 +64,7 @@ export class PersonalVaultStageCP{
   const pending=this.#pending()??p.pendingAnomalyDrafts??0;
   const today=isCalendarDate(p.todayTaipei)?p.todayTaipei:taipeiDate(this.#now());
   const simulation=this.#review?.simulation??(this.#runs>0?this.#simulation():null);
-  const canRun=!!p.sixteenthCycleStarted,canReview=canRun&&this.#runs>0&&pending===0&&!this.sixteenthReviewed,canCertify=this.sixteenthReviewed&&!this.sixteenthCertificateIssued;
+  const canRun=!!p.sixteenthCycleStarted&&!this.sixteenthReviewed&&!this.sixteenthCertificateIssued,canReview=canRun&&this.#runs>0&&pending===0&&!this.sixteenthReviewed,canCertify=this.sixteenthReviewed&&!this.sixteenthCertificateIssued;
   return{...p,stage:"CP",timezone:"Asia/Taipei",todayTaipei:today,pendingAnomalyDrafts:pending,sixteenthWeeklyRuns:this.#runs,sixteenthReviewed:this.sixteenthReviewed,sixteenthCertificateIssued:this.sixteenthCertificateIssued,canRunWeeklyOps:canRun,canRunSixteenthOps:canRun,canReview,canSixteenthReview:canReview,canCertify,canSixteenthCertificate:canCertify,simulation:p.simulation??null,sixteenthOpsSimulation:simulation,realSixteenthCycleStartOccurred:!!p.realSixteenthCycleStartOccurred,realSixteenthOpsOccurred:this.#runs>0&&simulation===false,realSixteenthCertificateOccurred:!!this.#certificate&&this.#certificate.simulation===false,triggered:false,proposalCreated:false,autoSent:false,autoDelete:false,deleted:false,secretsTouched:false,
   next:this.#certificate?"十六度週期運轉確認完成（每週健康＋90 天輪換／保存檢視）":this.#review?"人類產出十六度週期運轉確認書":p.sixteenthCycleStarted?(this.#runs===0?"十六度週期每週運轉（健康彙總＋輪換將屆，異常逐項處置）":pending>0?"異常草稿待人類逐項處置（不自動套用）":"人類十六度週期運轉檢視（逐項勾選運轉三項）"):p.next};}
  executeStep(actor,itemId,step,payload={}){if(Array.isArray(itemId))throw new Error("逐項執行，不准批次（fail-closed）");
@@ -68,7 +73,7 @@ export class PersonalVaultStageCP{
   catch(e){this.#log(actor,"execute",{itemId,step,result:"denied",reason:e.message.slice(0,120)},at);throw e;}}
  executeMany(){throw new Error("不准批次執行：逐項核准各自進行（fail-closed）");}
  decideMany(){throw new Error("不准批次處置：異常草稿逐項核准（fail-closed）");}
- sixteenthWeeklyOps(actor,opts={}){if(!this.#co.sixteenthCycleStarted)throw new Error("十六度週期未啟動，不可十六度週期運轉（fail-closed）");
+ sixteenthWeeklyOps(actor,opts={}){if(this.#review||this.#certificate)throw new Error("十六度週期檢視／確認書後運轉計數凍結，不可再運轉（fail-closed）");if(!this.#co.sixteenthCycleStarted)throw new Error("十六度週期未啟動，不可十六度週期運轉（fail-closed）");
   const at=this.#now();at.toISOString(); // 時鐘先擷取驗證，失敗時底層未提交
   const out=this.weeklyOpsExecute(actor,opts);
   const simulation=this.#simulation();const run=this.#runs+1;
@@ -104,7 +109,7 @@ export class PersonalVaultStageCP{
   return clone(certificate);}
  status(){const a=this.#co.status();const simulation=this.#review?.simulation??(this.#runs>0?this.#simulation():null);
   return{...a,stage:"CP",sixteenthWeeklyRuns:this.#runs,sixteenthReviewed:this.sixteenthReviewed,sixteenthCertificateIssued:this.sixteenthCertificateIssued,sixteenthOpsSimulation:simulation,realSixteenthOpsOccurred:this.#runs>0&&simulation===false,realSixteenthCertificateOccurred:!!this.#certificate&&this.#certificate.simulation===false,ledgerCount:this.#ledger.length,deleted:false,secretsTouched:false};}
- snapshot(){const base=typeof this.#co.mergedLedger==="function"?this.#co.mergedLedger():this.#co.ledger();const merged=[...base,...this.#ledger].map((e,i)=>({...e,seq:i+1}));const status={...this.status(),ledgerCount:merged.length};const snap={stage:"CP",exportedAt:this.#now().toISOString(),status,ledger:merged,statusHash:hashOf(status),secretsTouched:false};validateStageCPSnapshot(snap);return snap;}
+ snapshot(){const base=typeof this.#co.mergedLedger==="function"?this.#co.mergedLedger():this.#co.ledger();const merged=[...base,...this.#ledger].map((e,i)=>({...clone(e),seq:i+1}));const status={...this.status(),ledgerCount:merged.length};const snap={stage:"CP",exportedAt:this.#now().toISOString(),status,ledger:merged,statusHash:hashOf(status),secretsTouched:false};validateStageCPSnapshot(snap);return snap;}
 }
 export function validateStageCPSnapshot(snap){const walk=(v,p)=>{if(Array.isArray(v))return v.forEach((x,i)=>walk(x,`${p}[${i}]`));if(v&&typeof v==="object")for(const[k,x]of Object.entries(v)){if(FORBIDDEN.test(k))throw new Error(`快照含禁止欄位 ${p}.${k}，拒絕（fail-closed）`);walk(x,`${p}.${k}`);}};
  walk(snap,"snapshot");if(snap?.stage!=="CP")throw new Error("快照 stage 須為 CP");
