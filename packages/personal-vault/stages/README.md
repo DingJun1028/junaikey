@@ -63,7 +63,7 @@ CM／CN／CO／CP／CQ 路徑僅測試夾具模擬，不宣稱已檢視／已處
 for f in test-*.mjs; do node "$f" || exit 1; done
 ```
 
-全套（含核心測試）本機實跑 98/98、合計 57,012 assertions PASS
-（2026-12-25，逐檔加總口徑；來源對帳：55,291（CP 同步後全套）＋1,721（CQ 第 98 支，含 CP 1,653＋CQ 增量 68，含 #148 follow-up 回歸 10）
-＝57,012）；required `test` gate 以 `find packages/personal-vault
+全套（含核心測試）本機實跑 98/98、合計 57,015 assertions PASS
+（2026-12-25，逐檔加總口徑；來源對帳：55,291（CP 同步後全套）＋1,724（CQ 第 98 支，含 CP 1,653＋CQ 增量 71，含 #148 follow-up 回歸 10、#150 follow-up 回歸 3）
+＝57,015）；required `test` gate 以 `find packages/personal-vault
 -name 'test-*.mjs'` 全跑本目錄測試。
