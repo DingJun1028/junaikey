@@ -22,6 +22,9 @@ const isIsoAt=(v)=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.
 // 審計帳本／seq，替換 wrapper 即 restore，不可各產衝突收據；無身分
 // （stub）時退回以 CN 物件本身為 key。
 const sharedByIdentity=new WeakMap();
+const identityByCO=new WeakMap();
+// 下一階段（CP）以此不透明身分共用運轉狀態：同一 CN 身分的替換 CO wrapper 對應同一身分。
+export function sharedIdentityOfStageCO(co){return identityByCO.get(co)??null;}
 export class PersonalVaultStageCO{
  #cn;#now;#shared;
  get #ledger(){return this.#shared.ledger;}
@@ -36,7 +39,7 @@ export class PersonalVaultStageCO{
   this.#cn=stageCN;this.#now=now;
   const identity=sharedIdentityOfStageCN(stageCN)??stageCN;
   if(!sharedByIdentity.has(identity))sharedByIdentity.set(identity,{disposition:null,approval:null,sixteenth:null,ledger:[],seq:0});
-  this.#shared=sharedByIdentity.get(identity);
+  this.#shared=sharedByIdentity.get(identity);identityByCO.set(this,identity);
   const own=new Set(Object.getOwnPropertyNames(PersonalVaultStageCO.prototype));
   const names=new Set([...Object.getOwnPropertyNames(Object.getPrototypeOf(stageCN)),...Object.getOwnPropertyNames(stageCN)]);
   for(const name of names){
@@ -54,6 +57,7 @@ export class PersonalVaultStageCO{
  }
  #log(actor,action,detail={},at=null){const atIso=(at??this.#now()).toISOString();this.#ledger.push({seq:++this.#shared.seq,at:atIso,actorType:actor?.type??null,actorId:typeof actor?.id==="string"?actor.id:null,action,...detail});} // 時間戳先建、seq 後推進，無效 Date 不留缺口
  ledger(){return clone(this.#ledger);}
+ mergedLedger(){return [...this.#cn.ledger(),...this.#ledger].map((e,i)=>({...e,seq:i+1}));} // CN+CO 合併帳本（CP 快照用）
  get fifteenthDispositionExecuted(){return this.#disposition!==null;}
  get fifteenthDisposalApproved(){return this.#disposalApproval!==null;}
  get sixteenthCycleStarted(){return this.#sixteenth!==null;}
