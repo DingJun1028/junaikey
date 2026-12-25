@@ -25,6 +25,10 @@ const sharedByIdentity=new WeakMap();
 const identityByCO=new WeakMap();
 // 下一階段（CP）以此不透明身分共用運轉狀態：同一 CN 身分的替換 CO wrapper 對應同一身分。
 export function sharedIdentityOfStageCO(co){return identityByCO.get(co)??null;}
+// 運轉凍結寫入 CO 共用狀態（#150 follow-up Major）：CP 檢視／確認書／封印
+// 後呼叫此函式；CO 委派運轉方法本身查共用狀態，CP 建構前保存的方法
+// 參考（繞過原地守衛替換）呼叫時同樣被拒（fail-closed）。
+export function freezeStageCOOps(co){const identity=sharedIdentityOfStageCO(co)??co;const shared=sharedByIdentity.get(identity);if(shared)shared.opsFrozen=true;}
 export class PersonalVaultStageCO{
  #cn;#now;#shared;
  get #ledger(){return this.#shared.ledger;}
@@ -38,7 +42,7 @@ export class PersonalVaultStageCO{
   if(!stageCN)throw new Error("須注入 PersonalVaultStageCN");
   this.#cn=stageCN;this.#now=now;
   const identity=sharedIdentityOfStageCN(stageCN)??stageCN;
-  if(!sharedByIdentity.has(identity))sharedByIdentity.set(identity,{disposition:null,approval:null,sixteenth:null,ledger:[],seq:0});
+  if(!sharedByIdentity.has(identity))sharedByIdentity.set(identity,{disposition:null,approval:null,sixteenth:null,opsFrozen:false,ledger:[],seq:0});
   this.#shared=sharedByIdentity.get(identity);identityByCO.set(this,identity);
   const own=new Set(Object.getOwnPropertyNames(PersonalVaultStageCO.prototype));
   const names=new Set([...Object.getOwnPropertyNames(Object.getPrototypeOf(stageCN)),...Object.getOwnPropertyNames(stageCN)]);
@@ -51,7 +55,8 @@ export class PersonalVaultStageCO{
    if(name.endsWith("Plan")&&!name.toLowerCase().endsWith("retentionplan")){
     this[name]=(opts={})=>this.fifteenthCloseoutExecutionPlan(opts);continue;}
    const readonly=name==="anomalyDrafts"||name.toLowerCase().endsWith("retentionplan");
-   this[name]=(...a)=>{const at=readonly?null:this.#now();if(at)at.toISOString();const out=stageCN[name](...a);
+   const ops=name==="weeklyOpsExecute"||name.endsWith("WeeklyOps");
+   this[name]=(...a)=>{if(ops&&this.#shared.opsFrozen)throw new Error("十六度週期檢視／確認書／封印後運轉凍結，保存的 CO 運轉參考不可再呼叫（fail-closed）");const at=readonly?null:this.#now();if(at)at.toISOString();const out=stageCN[name](...a);
     if(!readonly)this.#log(a[0],name,out?.idempotent===true?{result:"idempotent",idempotent:true}:{result:"ok"},at);return out;};
   }
  }

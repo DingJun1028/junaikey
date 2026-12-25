@@ -36,7 +36,7 @@ export class PersonalVaultStageCQ{
   this.#shared=sharedByIdentity.get(identity);identityByCQ.set(this,identity);
   // 保留／替換的 CP wrapper 同受封印凍結（#148 follow-up Major）：原地守衛
   // 注入 CP 的運轉方法，封印或確認書後保留參考呼叫亦拒（fail-closed）。
-  guardWeeklyOpsInPlace(stageCP,()=>this.#seal!==null||stageCP.sixteenthCertificateIssued===true,"十六度週期確認書／封印後運轉凍結，保留的 CP 運轉不可再呼叫（fail-closed）");
+  guardWeeklyOpsInPlace(stageCP,()=>this.#seal!==null||stageCP.sixteenthCertificateIssued===true,"十六度週期確認書／封印後運轉凍結，保留的 CP 運轉不可再呼叫（fail-closed）",this.#shared);
   const own=new Set(Object.getOwnPropertyNames(PersonalVaultStageCQ.prototype));
   const names=new Set([...Object.getOwnPropertyNames(Object.getPrototypeOf(stageCP)),...Object.getOwnPropertyNames(stageCP)]);
   for(const name of names){

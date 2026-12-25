@@ -86,7 +86,7 @@ import { PersonalVaultStageCL, validateStageCLSnapshot } from "./personal-vault-
 import { PersonalVaultStageCM, validateStageCMSnapshot } from "./personal-vault-stage-cm.mjs";
 import { PersonalVaultStageCN, validateStageCNSnapshot } from "./personal-vault-stage-cn.mjs";
 import { PersonalVaultStageCO, validateStageCOSnapshot } from "./personal-vault-stage-co.mjs";
-import { PersonalVaultStageCP, validateStageCPSnapshot } from "./personal-vault-stage-cp.mjs";
+import { PersonalVaultStageCP, validateStageCPSnapshot, guardedOpsPredicateCount } from "./personal-vault-stage-cp.mjs";
 import { PersonalVaultStageCQ, validateStageCQSnapshot } from "./personal-vault-stage-cq.mjs";
 import { addCalendarDays } from "./personal-vault-stage-ch.mjs";
 import { runD1Intake, D1_SKIPPED } from "./personal-vault-d1-intake.mjs";
@@ -2379,6 +2379,19 @@ ok(retainedCOCalls===1,"凍結後保留CO運轉未呼叫底層");
 throws(()=>coRenew.weeklyOpsExecute(human),/凍結/,"封印後保留真實CO weeklyOpsExecute凍結拒");
 throws(()=>cpReplCQ.sixteenthWeeklyOps(human),/凍結/,"封印後替換CP wrapper運轉凍結拒");
 throws(()=>cpReplCQ.weeklyOpsExecute(human),/凍結/,"封印後替換CP委派weeklyOpsExecute凍結拒");
+// #150 follow-up Major：CP 建構前保存的 CO 運轉參考，檢視凍結後亦拒（共用狀態強制）。
+const coPre=new PersonalVaultStageCO({stageCN:{...stubCO("renew-90"),fifteenthWeeklyOps:()=>({notify:false})},now});
+coPre.executeFifteenthDisposition(human);coPre.startSixteenthCycle(human);
+const savedWeeklyOps=coPre.weeklyOpsExecute,savedEarlierOps=coPre.fifteenthWeeklyOps;
+const cpPre=new PersonalVaultStageCP({stageCO:coPre,now});
+cpPre.sixteenthWeeklyOps(human);
+cpPre.sixteenthOpsReview(human,{acknowledgedOps:L_OPS.map(o=>o.id)});
+throws(()=>savedWeeklyOps(human),/凍結/,"CP建構前保存CO weeklyOpsExecute檢視後凍結拒");
+throws(()=>savedEarlierOps(human),/凍結/,"CP建構前保存CO較早WeeklyOps檢視後凍結拒");
+// #150 follow-up Minor：同一共用狀態重複建構 wrapper 不重複註冊守衛 predicate。
+const guardCountBefore=guardedOpsPredicateCount(coPre,"weeklyOpsExecute");
+new PersonalVaultStageCP({stageCO:coPre,now});new PersonalVaultStageCP({stageCO:coPre,now});
+ok(guardedOpsPredicateCount(coPre,"weeklyOpsExecute")===guardCountBefore,"同一共用狀態守衛predicate去重不重複註冊");
 // stub：計數偏離確認書拒封印、todayTaipei 分離、跨午夜、時鐘失敗、冪等透傳。
 const stubCQ=(over={})=>({sixteenthCycleStarted:true,sixteenthCertificateIssued:true,anomalyDrafts:()=>[],sixteenthOpsPlan:()=>({stage:"CP",todayTaipei:over.today??"2026-12-22",sixteenthCycleStarted:true,sixteenthCertificateIssued:true,simulation:true,realSixteenthCycleStartOccurred:false,next:"fixture-next"}),fifteenthRetentionPlan:()=>({status:"active",reviewDue:"2026-12-22",autoDelete:false}),status:()=>({stage:"CP",sixteenthCycleStarted:true,sixteenthReviewed:true,sixteenthCertificateIssued:true,sixteenthWeeklyRuns:over.runs??2,sixteenthOpsSimulation:true}),sixteenthCertificate:()=>({certificateHash:"fixture-cert16",sixteenthReviewHash:"fixture-rev16",sixteenthWeeklyRuns:over.certRuns??2}),ledger:()=>[],mergedLedger:()=>[]});
 // #148 follow-up Minor：巢狀帳本條目深拷貝真測試（淺拷貝回歸會失敗）。

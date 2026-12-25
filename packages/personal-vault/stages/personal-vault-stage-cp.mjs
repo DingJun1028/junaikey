@@ -9,7 +9,7 @@
 // metadata-only、不自動刪除。
 import { hashOf } from "./personal-vault-ai.mjs";
 import { L_OPS } from "./personal-vault-stage-l.mjs";
-import { validateStageCOSnapshot, sharedIdentityOfStageCO } from "./personal-vault-stage-co.mjs";
+import { validateStageCOSnapshot, sharedIdentityOfStageCO, freezeStageCOOps } from "./personal-vault-stage-co.mjs";
 import { taipeiDate } from "./personal-vault-stage-ci.mjs";
 const clone=(v)=>JSON.parse(JSON.stringify(v));
 const isHuman=(a)=>a?.type==="human"&&typeof a.id==="string"&&a.id.trim().length>0;
@@ -26,20 +26,22 @@ export function sharedIdentityOfStageCP(cp){return identityByCP.get(cp)??null;}
 // 共用狀態，並原地守衛注入物件的運轉方法，保留的底層參考同受約束、
 // 不可繞過 wrapper 凍結；同一物件多 predicate 任一成立即拒（fail-closed）。
 const guardedOpsByTarget=new WeakMap();
-export function guardWeeklyOpsInPlace(target,predicate,message){
+export function guardWeeklyOpsInPlace(target,predicate,message,dedupeKey=null){
  let byName=guardedOpsByTarget.get(target);
  if(!byName){byName=new Map();guardedOpsByTarget.set(target,byName);}
  const names=new Set([...Object.getOwnPropertyNames(Object.getPrototypeOf(target)??{}),...Object.getOwnPropertyNames(target)]);
  for(const name of names){
   if(name!=="weeklyOpsExecute"&&!name.endsWith("WeeklyOps"))continue;
   const existing=byName.get(name);
-  if(existing){existing.predicates.add(predicate);continue;}
+  if(existing){if(dedupeKey&&existing.keys.has(dedupeKey))continue;if(dedupeKey)existing.keys.add(dedupeKey);existing.predicates.add(predicate);continue;}
   const orig=target[name];if(typeof orig!=="function")continue;
-  const entry={predicates:new Set([predicate])};byName.set(name,entry);
+  const entry={predicates:new Set([predicate]),keys:new Set(dedupeKey?[dedupeKey]:[])};byName.set(name,entry);
   Object.defineProperty(target,name,{value:(...a)=>{for(const p of entry.predicates)if(p())throw new Error(message);return orig.apply(target,a);},writable:true,configurable:true});
  }
 }
-export function freezeStageCPOps(stageCP){const identity=sharedIdentityOfStageCP(stageCP)??stageCP;const shared=sharedByIdentity.get(identity);if(shared)shared.frozen=true;}
+export function guardedOpsPredicateCount(target,name){return guardedOpsByTarget.get(target)?.get(name)?.predicates.size??0;}
+const coByIdentity=new WeakMap();
+export function freezeStageCPOps(stageCP){const identity=sharedIdentityOfStageCP(stageCP)??stageCP;const shared=sharedByIdentity.get(identity);if(shared)shared.frozen=true;const co=coByIdentity.get(identity);if(co)freezeStageCOOps(co);}
 export function isStageCPOpsFrozen(stageCP){const identity=sharedIdentityOfStageCP(stageCP)??stageCP;return sharedByIdentity.get(identity)?.frozen===true;}
 export class PersonalVaultStageCP{
  #co;#now;#shared;
@@ -55,8 +57,8 @@ export class PersonalVaultStageCP{
   this.#co=stageCO;this.#now=now;
   const identity=sharedIdentityOfStageCO(stageCO)??stageCO;
   if(!sharedByIdentity.has(identity))sharedByIdentity.set(identity,{runs:0,review:null,certificate:null,frozen:false,ledger:[],seq:0});
-  this.#shared=sharedByIdentity.get(identity);identityByCP.set(this,identity);
-  guardWeeklyOpsInPlace(stageCO,()=>this.#shared.frozen||this.#review||this.#certificate,"十六度週期檢視／確認書／封印後運轉凍結，保留的底層運轉不可再呼叫（fail-closed）");
+  this.#shared=sharedByIdentity.get(identity);identityByCP.set(this,identity);coByIdentity.set(identity,stageCO);
+  guardWeeklyOpsInPlace(stageCO,()=>this.#shared.frozen||this.#review||this.#certificate,"十六度週期檢視／確認書／封印後運轉凍結，保留的底層運轉不可再呼叫（fail-closed）",this.#shared);
   const own=new Set(Object.getOwnPropertyNames(PersonalVaultStageCP.prototype));
   const names=new Set([...Object.getOwnPropertyNames(Object.getPrototypeOf(stageCO)),...Object.getOwnPropertyNames(stageCO)]);
   for(const name of names){
@@ -115,7 +117,7 @@ export class PersonalVaultStageCP{
   const review={status:"sixteenth-reviewed",reviewedAt:at.toISOString(),reviewedDateTaipei:taipeiDate(at),reviewedBy:actor.id,acknowledgedOps:[...acknowledgedOps],sixteenthWeeklyRuns:this.#runs,timezone:"Asia/Taipei",simulation,evidenceMode:simulation?"fixture-simulation":"real",realReviewOccurred:simulation===false,deleted:false,secretsTouched:false};
   review.receiptHash=hashOf(review);
   this.#log(actor,"sixteenth-ops-review",{result:"reviewed",simulation,receiptHash:review.receiptHash},at);
-  this.#shared.frozen=true;this.#review=review;
+  this.#shared.frozen=true;freezeStageCOOps(this.#co);this.#review=review;
   return clone(review);}
  sixteenthCertificate(actor){if(!isHuman(actor))throw new Error("十六度週期確認書只准人類產出（fail-closed）");
   if(this.#certificate)return{...clone(this.#certificate),idempotent:true};
@@ -125,7 +127,7 @@ export class PersonalVaultStageCP{
   const certificate={status:"sixteenth-certificate-issued",issuedAt:at.toISOString(),issuedDateTaipei:taipeiDate(at),issuedBy:actor.id,sixteenthReviewHash:this.#review.receiptHash,sixteenthWeeklyRuns:this.#runs,timezone:"Asia/Taipei",simulation,evidenceMode:simulation?"fixture-simulation":"real",realCertificateOccurred:simulation===false,deleted:false,secretsTouched:false};
   certificate.certificateHash=hashOf(certificate);
   this.#log(actor,"sixteenth-certificate",{result:"issued",simulation,certificateHash:certificate.certificateHash},at);
-  this.#shared.frozen=true;this.#certificate=certificate;
+  this.#shared.frozen=true;freezeStageCOOps(this.#co);this.#certificate=certificate;
   return clone(certificate);}
  status(){const a=this.#co.status();const simulation=this.#review?.simulation??(this.#runs>0?this.#simulation():null);
   return{...a,stage:"CP",sixteenthWeeklyRuns:this.#runs,sixteenthReviewed:this.sixteenthReviewed,sixteenthCertificateIssued:this.sixteenthCertificateIssued,sixteenthOpsSimulation:simulation,realSixteenthOpsOccurred:this.#runs>0&&simulation===false,realSixteenthCertificateOccurred:!!this.#certificate&&this.#certificate.simulation===false,ledgerCount:this.#ledger.length,deleted:false,secretsTouched:false};}
