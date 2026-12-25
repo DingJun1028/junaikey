@@ -332,7 +332,7 @@ def main():
         with open(os.path.join(_sk, "demo", "SKILL.md"), "w") as _f:
             _f.write("---\nname: demo\nversion: 0.1.0\ndescription: d\n---\n")
         os.environ["JUNAIKEY_SKILLS_DIR"] = _sk
-        code, d = run(["skills", "--json"])
+        code, _out, _err = run(["skills", "--json"]); d = json.loads(_out)
         check("skills 盤點齊全", code == 0 and d["total"] == 1 and d["incomplete"] == 0)
         os.environ["JUNAIKEY_SKILLS_DIR"] = os.path.join(tmp, "nope")
         check("skills 目錄缺失 fail-closed", run(["skills"])[0] == 3)
