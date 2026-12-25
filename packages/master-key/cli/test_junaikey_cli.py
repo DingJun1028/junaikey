@@ -326,6 +326,18 @@ def main():
         finally:
             sys.argv = _argv0
 
+
+        # skills 盤點：暫存技能目錄實盤點＋缺口判定
+        _sk = os.path.join(tmp, "skills"); os.makedirs(os.path.join(_sk, "demo"))
+        with open(os.path.join(_sk, "demo", "SKILL.md"), "w") as _f:
+            _f.write("---\nname: demo\nversion: 0.1.0\ndescription: d\n---\n")
+        os.environ["JUNAIKEY_SKILLS_DIR"] = _sk
+        code, d = run(["skills", "--json"])
+        check("skills 盤點齊全", code == 0 and d["total"] == 1 and d["incomplete"] == 0)
+        os.environ["JUNAIKEY_SKILLS_DIR"] = os.path.join(tmp, "nope")
+        check("skills 目錄缺失 fail-closed", run(["skills"])[0] == 3)
+        del os.environ["JUNAIKEY_SKILLS_DIR"]
+
     print(f"\n{'ALL PASS' if not FAILURES else 'FAILURES: ' + ', '.join(FAILURES)}")
     return 1 if FAILURES else 0
 
