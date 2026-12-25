@@ -1,5 +1,6 @@
 ---
 name: oa-team-crewai-swarm
+version: 1.0.0-junaikey.1
 category: autonomous-ai-agents
 description: Build OA-Team 30-agent CrewAI swarm from soul.md JSON-first.
 tags: [crewai, swarm, multi-agent, oa-team, json-first, soul-md]

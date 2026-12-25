@@ -1,5 +1,6 @@
 ---
 name: oa-team-swarm
+version: 1.0.0-junaikey.1
 category: autonomous-ai-agents
 description: Coordinate a 30-agent AI swarm for continuous monitoring, data collection, analysis, and reporting using Hermes Agent delegation with 5T protocol and entropy control
 tags: swarm, multi-agent, monitoring, automation, delegation
