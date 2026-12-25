@@ -2366,11 +2366,30 @@ ok(earlierOpsCalled===false&&cqEarlierOps.sixteenthArchivePlan().canRunWeeklyOps
 throws(()=>cp.sixteenthWeeklyOps(human),/凍結/,"封印後保留CP wrapper運轉凍結拒");
 throws(()=>cp.weeklyOpsExecute(human),/凍結/,"封印後保留CP委派weeklyOpsExecute凍結拒");
 ok(cq.sixteenthArchivePlan().canRunWeeklyOps===false&&cq.sixteenthArchivePlan().canRunSixteenthOps===false,"封印後計畫canRun宣告false");
-const mergedCQ=cq.mergedLedger();const nestedCQ=mergedCQ.find(e=>Array.isArray(e.acknowledgedOps));
-if(nestedCQ)nestedCQ.acknowledgedOps.push("tampered");
-ok(!JSON.stringify(cq.mergedLedger()).includes("tampered")&&!JSON.stringify(cp.mergedLedger()).includes("tampered"),"mergedLedger深拷貝竄改不回寫帳本");
+const mergedCQ=cq.mergedLedger();mergedCQ[0].action="tampered";
+ok(!JSON.stringify(cq.mergedLedger()).includes("tampered")&&!JSON.stringify(cp.mergedLedger()).includes("tampered"),"mergedLedger竄改不回寫帳本");
+// #148 follow-up Major：凍結在共用狀態，保留注入 CO／替換 CP 參考不可繞過。
+let retainedCOCalls=0;const retainedCO={...stubCP(),weeklyOpsExecute:()=>{retainedCOCalls++;return{notify:false};},fifteenthWeeklyOps:()=>{retainedCOCalls++;}};
+const cpFreeze=new PersonalVaultStageCP({stageCO:retainedCO,now});
+cpFreeze.sixteenthWeeklyOps(human);
+cpFreeze.sixteenthOpsReview(human,{acknowledgedOps:L_OPS.map(o=>o.id)});
+throws(()=>retainedCO.weeklyOpsExecute(human),/凍結/,"檢視後保留注入CO weeklyOpsExecute凍結拒");
+throws(()=>retainedCO.fifteenthWeeklyOps(human),/凍結/,"檢視後保留注入CO較早WeeklyOps凍結拒");
+ok(retainedCOCalls===1,"凍結後保留CO運轉未呼叫底層");
+throws(()=>coRenew.weeklyOpsExecute(human),/凍結/,"封印後保留真實CO weeklyOpsExecute凍結拒");
+throws(()=>cpReplCQ.sixteenthWeeklyOps(human),/凍結/,"封印後替換CP wrapper運轉凍結拒");
+throws(()=>cpReplCQ.weeklyOpsExecute(human),/凍結/,"封印後替換CP委派weeklyOpsExecute凍結拒");
 // stub：計數偏離確認書拒封印、todayTaipei 分離、跨午夜、時鐘失敗、冪等透傳。
 const stubCQ=(over={})=>({sixteenthCycleStarted:true,sixteenthCertificateIssued:true,anomalyDrafts:()=>[],sixteenthOpsPlan:()=>({stage:"CP",todayTaipei:over.today??"2026-12-22",sixteenthCycleStarted:true,sixteenthCertificateIssued:true,simulation:true,realSixteenthCycleStartOccurred:false,next:"fixture-next"}),fifteenthRetentionPlan:()=>({status:"active",reviewDue:"2026-12-22",autoDelete:false}),status:()=>({stage:"CP",sixteenthCycleStarted:true,sixteenthReviewed:true,sixteenthCertificateIssued:true,sixteenthWeeklyRuns:over.runs??2,sixteenthOpsSimulation:true}),sixteenthCertificate:()=>({certificateHash:"fixture-cert16",sixteenthReviewHash:"fixture-rev16",sixteenthWeeklyRuns:over.certRuns??2}),ledger:()=>[],mergedLedger:()=>[]});
+// #148 follow-up Minor：巢狀帳本條目深拷貝真測試（淺拷貝回歸會失敗）。
+const nestedCQSource=[{seq:1,action:"fixture",detail:{tags:["a"]}}];
+const cqNested=new PersonalVaultStageCQ({stageCP:{...stubCQ(),mergedLedger:()=>nestedCQSource},now});
+const mergedNestedCQ=cqNested.mergedLedger();mergedNestedCQ[0].detail.tags.push("tampered");mergedNestedCQ[0].detail.injected=true;
+ok(nestedCQSource[0].detail.tags.length===1&&!("injected" in nestedCQSource[0].detail),"CQ mergedLedger巢狀深拷貝竄改不回寫來源");
+const nestedCPSource=[{seq:1,action:"fixture",detail:{tags:["a"]}}];
+const cpNested=new PersonalVaultStageCP({stageCO:{...stubCP(),mergedLedger:()=>nestedCPSource},now});
+const mergedNestedCP=cpNested.mergedLedger();mergedNestedCP[0].detail.tags.push("tampered");mergedNestedCP[0].detail.injected=true;
+ok(nestedCPSource[0].detail.tags.length===1&&!("injected" in nestedCPSource[0].detail),"CP mergedLedger巢狀深拷貝竄改不回寫來源");
 throws(()=>new PersonalVaultStageCQ({stageCP:stubCQ({runs:3,certRuns:2}),now}).sealSixteenthArchive(human),/計數與確認書不符/,"運轉計數偏離確認書拒封印");
 const cqSep=new PersonalVaultStageCQ({stageCP:stubCQ({today:"2026-12-20"}),now:()=>new Date("2026-12-22T16:00:00.001Z")});
 ok(cqSep.sixteenthArchivePlan().todayTaipei==="2026-12-20"&&cqSep.sixteenthArchivePlan().canSeal===true,"CP日期與時鐘分離仍沿用CP todayTaipei同源");
@@ -2395,7 +2414,7 @@ ok(cqIdem.ledger().length===1&&cqIdem.ledger()[0].result==="idempotent"&&cqIdem.
 // 快照一致性：以 CP 已確認書快照組裝已封印/匯出夾具。
 const ledgerCQ=[...snapCP.ledger,
  {at:"2026-12-22T04:00:00.000Z",actorType:"human",actorId:human.id,action:"seal-sixteenth-archive",result:"sealed",simulation:true,sealHash:seal16.sealHash,archiveHash:seal16.archiveHash},
- {at:"2026-12-22T04:00:00.000Z",actorType:"human",actorId:human.id,action:"export-sixteenth-evidence",result:"exported",simulation:true,packageHash:pkg16.packageHash}].map((e,i)=>({...e,seq:i+1}));
+ {at:"2026-12-22T04:00:00.000Z",actorType:"human",actorId:human.id,action:"export-sixteenth-evidence",result:"exported",simulation:true,packageHash:pkg16.packageHash,sealHash:seal16.sealHash,archiveHash:seal16.archiveHash}].map((e,i)=>({...e,seq:i+1}));
 const statusCQ={...snapCP.status,stage:"CQ",sixteenthSealed:true,sixteenthPackageExported:true,sixteenthArchiveSimulation:true,sixteenthSealedWeeklyRuns:2,sixteenthSealedCertificateHash:cert16.certificateHash,realSixteenthSealOccurred:false,realSixteenthExportOccurred:false,ledgerCount:ledgerCQ.length};
 const snapCQ={...snapCP,stage:"CQ",status:statusCQ,ledger:ledgerCQ,statusHash:hashOf(statusCQ)};
 ok(validateStageCQSnapshot(snapCQ).ok&&snapCQ.status.sixteenthSealed&&snapCQ.status.sixteenthPackageExported,"CQ快照通過");
@@ -2413,6 +2432,8 @@ throws(()=>validateStageCQSnapshot({...snapCQ,ledger:snapCQ.ledger.map(e=>e.acti
 const dupSeal16=[...snapCQ.ledger,{...snapCQ.ledger.find(e=>e.action==="seal-sixteenth-archive"),seq:snapCQ.ledger.length+1}];
 const dupSeal16Status={...snapCQ.status,ledgerCount:dupSeal16.length};
 throws(()=>validateStageCQSnapshot({...snapCQ,status:dupSeal16Status,statusHash:hashOf(dupSeal16Status),ledger:dupSeal16}),/恰一筆/,"CQ快照兩筆封印條目拒");
+throws(()=>validateStageCQSnapshot({...snapCQ,ledger:snapCQ.ledger.map(e=>e.action==="sixteenth-certificate"?{...e,certificateHash:"tampered"}:e)}),/certificateHash|確認書雜湊/,"CQ快照封印雜湊與帳本確認書條目不符拒");
+throws(()=>validateStageCQSnapshot({...snapCQ,ledger:snapCQ.ledger.map(e=>e.action==="export-sixteenth-evidence"?{...e,sealHash:"tampered"}:e)}),/sealHash/,"CQ快照匯出sealHash與封印條目不符拒");
 ok(validateStageCQSnapshot(snapCQ).ok,"CQ快照原樣通過");
 
 console.log(`test-personal-vault-stage-cq PASS (${n} assertions)`);
