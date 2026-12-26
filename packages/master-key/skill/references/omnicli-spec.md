@@ -16,7 +16,8 @@
 ## 收斂規格：`junaikey omnicli` 萬能指令總入口
 | 指令 | 行為 | 邊界 |
 |---|---|---|
-| `omnicli` | 總覽：七鎖 ok 數、出戰化身、等待決策（非 ok 鎖）、巡檢摘要（doctor） | 唯讀無網路 |
+| `omnicli` | 總覽：七鎖 ok 數、出戰化身、子鑰匙 `omnikey` 狀態、等待決策（非 ok 鎖）、巡檢摘要（doctor） | 唯讀無網路 |
+| `omnicli omnikey` | 子鑰匙接線（v0.3.4）：承接母鑰 `junaikey` 七鎖與化身、回報 `omnikey` 技能版本與記帳筆數、明標 `space_status=undecided`、免費護欄與 Gemini fail-closed 停用 | 唯讀無網路；缺 `omnikey` 技能時 fail-closed exit 3；亦支援 `omnikey` bin 別名 |
 | `omnicli avatar [--set <facet>]` | OAAK 五化身檢視／切換，持久化 `~/.junaikey/avatar.json`；`JUNAIKEY_AVATAR` 環境變數優先 | 白名單外 exit 2 |
 | `omnicli gateway` | 舊 gateway status 收斂，dry-run 預設 | `--live` GET `/health` 原生優先（v0.3.2 對齊），404 fallback 舊 `/gateway/status` |
 | `omnicli route` | 舊 route list 收斂，dry-run 預設 | `--live` GET `/routes`；原生無此端點（404）且 `/health` 200 時明標上游 API surface（靜態證據，非實查路由，exit 3） |

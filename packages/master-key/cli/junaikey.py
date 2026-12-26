@@ -30,7 +30,7 @@ import sys
 from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta, timezone
 
-VERSION = "0.3.3"
+VERSION = "0.3.4"
 # 欄位命名與 OmniKey 空間同源（lock/state/detail、version/ci/connection）。
 SECRET_FIELD_HINTS = ("secret", "password", "passwd", "token", "value",
                       "private", "credential", "api_key", "apikey")
@@ -629,30 +629,98 @@ def current_avatar():
     return "sovereign", "預設（未設定）"
 
 
+OMNIKEY_APPROVAL_GATES = (
+    "merge", "delete", "send", "deploy",
+    "payment", "secret", "migration", "unlock",
+)
+
+
+def _omnikey_status_payload():
+    rows = skill_inventory()
+    if rows is None:
+        sk = None
+    else:
+        sk = next((r for r in rows if r["slug"] == "omnikey" or r["name"] == "omnikey"), None)
+    try:
+        recs = load_learn_records()
+        omnikey_runs = sum(1 for r in recs if r.get("skill") in ("omnikey", "omnikey-evolution-loop"))
+    except ValueError:
+        omnikey_runs = None
+    installed = bool(sk is not None and not sk.get("gaps"))
+    return {
+        "sub_key": "omnikey",
+        "parent": "junaikey",
+        "scope": "sub-key-readonly",
+        "space_status": "undecided",
+        "free_tier_only": True,
+        "gemini_enabled": False,
+        "approval_gates": list(OMNIKEY_APPROVAL_GATES),
+        "omnikey_skill": {
+            "installed": installed,
+            "version": sk["version"] if sk else None,
+            "gaps": sk["gaps"] if sk else (["skills_dir_missing"] if rows is None else ["omnikey_missing"]),
+        },
+        "learn_records": omnikey_runs,
+    }
+
+
 def _omnicli_overview(args):
     locks = lock_status()
     ok = sum(1 for i in locks if i["state"] == "ok")
     gaps = [i for i in locks if i["state"] != "ok"]
     checks = doctor_checks()
     avatar, avatar_src = current_avatar()
+    sub = _omnikey_status_payload()
     data = {"version": VERSION, "source_origin": "omnicli",
             "locks_ok": ok, "locks_total": len(locks),
             "avatar": avatar, "avatar_name": AVATAR_FACETS[avatar],
             "avatar_source": avatar_src,
+            "sub_key": sub,
             "decisions_pending": [{"lock": g["lock"], "state": g["state"]}
                                   for g in gaps],
             "patrol": {"doctor_ok": sum(1 for c in checks if c["ok"]),
                        "doctor_total": len(checks)}}
+    sk_label = (f"v{sub['omnikey_skill']['version']}"
+                if sub["omnikey_skill"]["installed"] else "missing")
     lines = [f"[5T:Traceable] source_origin=omnicli command=overview",
              f"omnicli 萬能指令總入口 v{VERSION}（唯讀、無網路）",
              f"  七鎖：{ok}/{len(locks)} ok",
              f"  出戰化身：【{AVATAR_FACETS[avatar]}】（{avatar}，{avatar_src}）",
+             f"  子鑰匙：omnikey {sk_label}（空間未定・免費護欄・Gemini 停用）",
              f"  等待決策：{len(gaps)} 項"
              + ("（" + "、".join(g["lock"] for g in gaps) + "）" if gaps else ""),
              f"  巡檢摘要：doctor {data['patrol']['doctor_ok']}/"
              f"{data['patrol']['doctor_total']} OK"]
     emit(data, args.json, lines)
     return 0
+
+
+def _omnicli_omnikey(args):
+    locks = lock_status()
+    ok = sum(1 for i in locks if i["state"] == "ok")
+    avatar, avatar_src = current_avatar()
+    sub = _omnikey_status_payload()
+    data = {"version": VERSION, "source_origin": "omnicli",
+            "command": "omnikey",
+            "locks_ok": ok, "locks_total": len(locks),
+            "avatar": avatar, "avatar_name": AVATAR_FACETS[avatar],
+            "avatar_source": avatar_src, **sub}
+    sk = sub["omnikey_skill"]
+    lines = [
+        "[5T:Traceable] source_origin=omnicli command=omnikey",
+        f"omnikey 萬能鑰匙（子鑰匙）× omnicli v{VERSION}（唯讀、無網路）",
+        f"  母鑰繼承：{sub['parent']}（七鎖 {ok}/{len(locks)} ok）",
+        f"  出戰化身：【{AVATAR_FACETS[avatar]}】（{avatar}，{avatar_src}）",
+        f"  技能狀態：{'ok v' + str(sk['version']) if sk['installed'] else 'missing'}",
+        f"  專屬空間：未定（{sub['space_status']}，不與 JunAiKey 空間混稱）",
+        f"  執行護欄：僅免費服務={sub['free_tier_only']}・Gemini 啟用={sub['gemini_enabled']}",
+        f"  核准門（不放寬）：{'/'.join(sub['approval_gates'])}",
+        f"  記帳筆數：{sub['learn_records'] if sub['learn_records'] is not None else 'unknown'}",
+    ]
+    if sk["gaps"]:
+        lines.append(f"  缺口：{','.join(sk['gaps'])}（fail-closed）")
+    emit(data, args.json, lines)
+    return 0 if sk["installed"] else 3
 
 
 def _omnicli_avatar(args):
@@ -790,6 +858,8 @@ def _omnicli_legacy(args, name, detail):
 
 def cmd_omnicli(args):
     sub = getattr(args, "omnicli_cmd", None)
+    if sub == "omnikey":
+        return _omnicli_omnikey(args)
     if sub == "avatar":
         return _omnicli_avatar(args)
     if sub == "gateway":
@@ -866,6 +936,9 @@ def build_parser():
                         help="萬能指令總入口：七鎖/化身/等待決策/巡檢總覽（唯讀）")
     po.set_defaults(fn=cmd_omnicli, omnicli_cmd=None)
     osub = po.add_subparsers(dest="omnicli_cmd")
+    pok = osub.add_parser("omnikey", parents=[common],
+                          help="OmniKey 子鑰匙狀態/護欄/母鑰七鎖承接（唯讀）")
+    pok.set_defaults(fn=cmd_omnicli)
     pa = osub.add_parser("avatar", parents=[common],
                          help="OAAK 五化身檢視/切換（--set 持久化）")
     pa.add_argument("--set", default="", help="切換化身："
@@ -888,10 +961,12 @@ def build_parser():
 def main(argv=None):
     if argv is None:
         argv = sys.argv[1:]
-        # 全域 bin 別名：以 omnicli 名稱呼叫時自動進 omnicli 子指令
+        # 全域 bin 別名：以 omnicli / omnikey 名稱呼叫時自動分派對應子指令
         prog = os.path.basename(sys.argv[0])
         if prog.startswith("omnicli") and (not argv or argv[0] != "omnicli"):
             argv = ["omnicli"] + argv
+        elif prog.startswith("omnikey") and (not argv or argv[0] != "omnicli"):
+            argv = ["omnicli", "omnikey"] + argv
     args = build_parser().parse_args(argv)
     return args.fn(args)
 
