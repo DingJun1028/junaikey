@@ -334,6 +334,38 @@ def main():
         os.environ["JUNAIKEY_SKILLS_DIR"] = _sk
         code, _out, _err = run(["skills", "--json"]); d = json.loads(_out)
         check("skills 盤點齊全", code == 0 and d["total"] == 1 and d["incomplete"] == 0)
+
+        # omnicli omnikey（v0.3.4）：缺技能 fail-closed exit 3；齊全 exit 0 且護欄齊備
+        code, _out, _err = run(["omnicli", "omnikey", "--json"]); d = json.loads(_out)
+        check("omnicli omnikey 缺技能 fail-closed",
+              code == 3 and d["omnikey_skill"]["installed"] is False
+              and d["space_status"] == "undecided")
+        os.makedirs(os.path.join(_sk, "omnikey"))
+        with open(os.path.join(_sk, "omnikey", "SKILL.md"), "w") as _f:
+            _f.write("---\nname: omnikey\nversion: 0.1.0\ndescription: sub-key\n---\n")
+        code, _out, _err = run(["omnicli", "omnikey", "--json"]); d = json.loads(_out)
+        check("omnicli omnikey 承接七鎖與護欄",
+              code == 0 and d["source_origin"] == "omnicli"
+              and d["sub_key"] == "omnikey" and d["parent"] == "junaikey"
+              and d["space_status"] == "undecided"
+              and d["free_tier_only"] is True and d["gemini_enabled"] is False
+              and d["omnikey_skill"]["installed"] is True)
+        code, _out, _err = run(["omnicli", "--json"]); d = json.loads(_out)
+        check("omnicli 總覽含 omnikey 子鑰匙摘要",
+              code == 0 and d["sub_key"]["omnikey_skill"]["installed"] is True)
+        _argv0 = sys.argv
+        try:
+            sys.argv = ["omnikey", "--json"]
+            _out = io.StringIO()
+            with redirect_stdout(_out):
+                _code = junaikey.main()
+            _od = json.loads(_out.getvalue())
+            check("omnikey bin 別名分派 omnicli omnikey",
+                  _code == 0 and _od["command"] == "omnikey"
+                  and _od["sub_key"] == "omnikey")
+        finally:
+            sys.argv = _argv0
+
         os.environ["JUNAIKEY_SKILLS_DIR"] = os.path.join(tmp, "nope")
         check("skills 目錄缺失 fail-closed", run(["skills"])[0] == 3)
         del os.environ["JUNAIKEY_SKILLS_DIR"]

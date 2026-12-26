@@ -23,6 +23,7 @@
   "version": "0.2.0",
   "bin": {
     "junaikey": "cli/junaikey.py",
-    "omnicli": "cli/junaikey.py"
+    "omnicli": "cli/junaikey.py",
+    "omnikey": "cli/junaikey.py"
   }
 }
