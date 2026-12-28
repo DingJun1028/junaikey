@@ -1,4 +1,4 @@
-# JunAiKey CLI（萬能元鑰 OmniKey 命令列）v0.3.2
+# JunAiKey CLI（萬能元鑰 OmniKey 命令列）v0.7.0
 
 七鎖對齊的本機 CLI：零依賴（Python 標準庫）、預設唯讀、預設無網路、
 永不輸出任何金鑰值。寫入僅 `learn record`（append-only，與 `skill/scripts/learn.py` 同格式、可互讀）
@@ -18,6 +18,8 @@
 | `junaikey vault [--json]` | 金鑰庫 | metadata 唯讀：筆數/逾期/14・75 日到期；allowlist 欄位輸出，索引誤含 secret 欄位也永不輸出 |
 | `junaikey note [--json]` | 萬能筆記/知識庫 | vault md 篇數與頂層目錄統計（唯讀） |
 | `junaikey doctor [--json]` | 最佳實踐 | 環境/路徑檢查，fail-closed 明示；有 FAIL exit 1 |
+| `junaikey skills [--tree] [--json]` | 技能樹 | 唯讀依 `faction` 分派五派，顯示常駐被動、技能級熟練度及 learn 連攜候選；未知連攜節點不列出 |
+| `junaikey omnicli omnikey [--json]` | OmniKey 子鑰匙 | 唯讀回報母鑰七鎖、化身、子技能版本/缺口、記帳筆數與護欄；缺技能時 fail-closed exit 3 |
 | `junaikey version` / `--version` / `--help` | — | 版本與繁中說明 |
 
 Exit code：`0` 成功、`1` doctor/status --strict 發現問題、
@@ -28,6 +30,7 @@ Exit code：`0` 成功、`1` doctor/status --strict 發現問題、
 | 變數 | 預設 | 用途 |
 |---|---|---|
 | `JUNAIKEY_STATE_DIR` | `~/.junaikey` | `learn.jsonl` 目錄（同 learn.py） |
+| `JUNAIKEY_SKILLS_DIR` | `~/workspace/custom-skills` | `skills` 唯讀盤點根目錄（包含各 `<slug>/SKILL.md`） |
 | `JUNAIKEY_VAULT_DIR` | `~/workspace/obsidian-vault` | 萬能筆記 vault |
 | `JUNAIKEY_VAULT_INDEX` | `$JUNAIKEY_STATE_DIR/vault-index.json` | OmniVault metadata 索引 JSON（list 或 `{records:[...]}`；只讀 name/category/service/updated_at/rotate_after/expires_at） |
 | `JUNAIKEY_MEMORY_FILE` | `~/MEMORY.md` | 記憶庫主檔 |

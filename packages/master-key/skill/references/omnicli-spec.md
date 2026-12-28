@@ -1,4 +1,4 @@
-# omnicli 規格（收斂入 junaikey CLI，v1.3.7／CLI v0.3.2）
+# omnicli 規格（收斂入 junaikey CLI，CLI v0.7.0）
 
 定版：DingJun 2026-12-25 核准「定義 omnicli 規格收斂入 junaikey CLI」。
 

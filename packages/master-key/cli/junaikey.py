@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""JunAiKey CLI（萬能元鑰 OmniKey 命令列）v0.2.0。
+"""JunAiKey CLI（萬能元鑰 OmniKey 命令列）v0.7.0。
 
-七鎖對齊：status / gaps / learn / vault / note / doctor / version。
+七鎖對齊：status / gaps / skills / learn / vault / note / doctor / omnicli / version。
 v0.2.0 缺口補齊：最佳實踐鎖自動偵測本機倉、金鑰庫 vault index 產生器
 （allowlist、secret 欄位拒寫）、總司令台本機快照（附時間戳、過期標 stale）。
 設計邊界（fail-closed）：
@@ -30,7 +30,7 @@ import sys
 from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta, timezone
 
-VERSION = "0.3.4"
+VERSION = "0.7.0"
 # 欄位命名與 OmniKey 空間同源（lock/state/detail、version/ci/connection）。
 SECRET_FIELD_HINTS = ("secret", "password", "passwd", "token", "value",
                       "private", "credential", "api_key", "apikey")
@@ -483,6 +483,28 @@ def cmd_gaps(args):
 
 # ---------- skills（技能管理盤點，唯讀實盤點不補造） ----------
 
+FACTION_LABELS = {
+    "sovereign": "統御派",
+    "architect": "架構派",
+    "strategist": "策略派",
+    "alchemist": "鍊金派",
+    "auditor": "審計派",
+}
+
+PASSIVE_SKILLS = [
+    {"slug": "evidence-sense", "name": "證據感知",
+     "always_on": True, "auto_execute": False},
+    {"slug": "secret-shield", "name": "秘密護盾",
+     "always_on": True, "auto_execute": False},
+    {"slug": "approval-brake", "name": "核准剎車",
+     "always_on": True, "auto_execute": False},
+    {"slug": "regression-guard", "name": "回歸守衛",
+     "always_on": True, "auto_execute": False},
+    {"slug": "honest-learning", "name": "誠實成長",
+     "always_on": True, "auto_execute": False},
+]
+
+
 def skills_dir():
     return _env("JUNAIKEY_SKILLS_DIR",
                 os.path.expanduser("~/workspace/custom-skills"))
@@ -510,9 +532,70 @@ def skill_inventory():
         score += os.path.isdir(os.path.join(root, slug, "references"))
         score += os.path.isdir(os.path.join(root, slug, "scripts"))
         rows.append({"slug": slug, "name": fields.get("name"),
-                     "version": fields.get("version"), "score": score,
-                     "gaps": gaps})
+                     "version": fields.get("version"),
+                     "faction": fields.get("faction") or None,
+                     "score": score, "gaps": gaps})
     return rows
+
+
+def build_combo_links(records, rows):
+    skill_ids = {}
+    for skill in rows:
+        name = skill.get("name")
+        if name:
+            skill_ids[name] = name
+        if skill.get("slug"):
+            skill_ids.setdefault(skill["slug"], name or skill["slug"])
+
+    counts = {}
+    for record in records:
+        combo = record.get("combo")
+        outcome = record.get("outcome")
+        if not isinstance(combo, str) or combo.count("->") != 1:
+            continue
+        source, target = (part.strip() for part in combo.split("->"))
+        if (source not in skill_ids or target not in skill_ids
+                or outcome not in OUTCOMES):
+            continue
+        key = (skill_ids[source], skill_ids[target])
+        entry = counts.setdefault(key, {
+            "source": key[0], "target": key[1], "total": 0,
+            "success": 0, "partial": 0, "fail": 0,
+        })
+        entry["total"] += 1
+        entry[outcome] += 1
+
+    links = []
+    for key in sorted(counts):
+        entry = counts[key]
+        entry["success_rate"] = round(entry["success"] / entry["total"], 3)
+        entry["status"] = "candidate" if entry["success"] >= 2 else "observed"
+        links.append(entry)
+    return links
+
+
+def build_skill_tree(rows):
+    tree = {
+        "root": [],
+        "passives": [dict(skill) for skill in PASSIVE_SKILLS],
+        "combos": [],
+        "factions": [{"slug": slug, "label": label, "skills": []}
+                     for slug, label in FACTION_LABELS.items()],
+        "unassigned": [],
+        "invalid": [],
+    }
+    branches = {branch["slug"]: branch for branch in tree["factions"]}
+    for skill in rows:
+        faction = skill["faction"]
+        if faction == "root":
+            tree["root"].append(skill)
+        elif faction is None:
+            tree["unassigned"].append(skill)
+        elif faction in branches:
+            branches[faction]["skills"].append(skill)
+        else:
+            tree["invalid"].append(skill)
+    return tree
 
 
 def cmd_skills(args):
@@ -524,12 +607,75 @@ def cmd_skills(args):
     incomplete = [r for r in rows if r["gaps"]]
     lines = [f"JunAiKey 技能盤點：{len(rows)} 技能，參數齊全 "
              f"{len(rows) - len(incomplete)}/{len(rows)}（唯讀實盤點）"]
-    for r in rows:
-        lines.append(f"  {r['slug']} {r['version'] or '?'} score={r['score']}"
-                     + (f" 缺口:{','.join(r['gaps'])}" if r["gaps"] else ""))
-    emit({"version": VERSION, "skills": rows, "total": len(rows),
-          "incomplete": len(incomplete)}, args.json, lines)
-    return 1 if incomplete else 0
+    tree = build_skill_tree(rows) if args.tree else None
+    if tree:
+        try:
+            records = load_learn_records()
+            learned = summarize_learn(records)["skills"]
+        except ValueError as e:
+            print(f"技能樹讀取熟練度失敗（fail-closed）：{e}", file=sys.stderr)
+            return 3
+        tree["combos"] = build_combo_links(records, rows)
+        for skill in rows:
+            record = learned.get(skill.get("name") or "")
+            skill["proficiency"] = {
+                "grade": record["grade"] if record else "未習",
+                "total": record["total"] if record else 0,
+                "success": record["success"] if record else 0,
+                "partial": record["partial"] if record else 0,
+                "fail": record["fail"] if record else 0,
+                "success_rate": record["success_rate"] if record else 0,
+            }
+        groups = [("root", "共享根", tree["root"])]
+        groups.extend((b["slug"], b["label"], b["skills"])
+                      for b in tree["factions"])
+        groups.extend((key, "待分類" if key == "unassigned" else "無效派系",
+                       tree[key]) for key in ("unassigned", "invalid"))
+        lines = [f"JunAiKey 技能樹：{len(rows)} 技能（未標記不推測）",
+                 f"常駐被動技能 ({len(tree['passives'])})"]
+        lines.extend(f"  {s['slug']} — {s['name']}" for s in tree["passives"])
+        lines.append(f"連攜技記錄 ({len(tree['combos'])})")
+        if tree["combos"]:
+            lines.extend(
+                f"  {link['source']} -> {link['target']} "
+                f"({link['status']}，success={link['success']}/"
+                f"{link['total']}，rate={link['success_rate']})"
+                for link in tree["combos"]
+            )
+        else:
+            lines.append("  （無已記錄連攜）")
+        for slug, label, members in groups:
+            lines.append(f"{label} [{slug}] ({len(members)})")
+            lines.extend(
+                f"  {r['slug']} {r['version'] or '?'}"
+                f" — {r['proficiency']['grade']} "
+                f"({r['proficiency']['total']} 筆)"
+                + (f" faction={r['faction']}" if slug == "invalid" else "")
+                for r in members
+            )
+            if not members:
+                lines.append("  （無）")
+        if incomplete:
+            lines.append("參數缺口：")
+            lines.extend(f"  {r['slug']} 缺 {','.join(r['gaps'])}"
+                         for r in incomplete)
+        if tree["invalid"]:
+            lines.append(f"錯誤：{len(tree['invalid'])} 個技能使用不支援的 faction。")
+    else:
+        for r in rows:
+            faction = f" faction={r['faction']}" if r["faction"] else ""
+            lines.append(f"  {r['slug']} {r['version'] or '?'}{faction} "
+                         f"score={r['score']}"
+                         + (f" 缺口:{','.join(r['gaps'])}" if r["gaps"] else ""))
+
+    data = {"version": VERSION, "skills": rows, "total": len(rows),
+            "incomplete": len(incomplete)}
+    invalid_factions = 0
+    if tree:
+        data["tree"] = tree
+        invalid_factions = len(tree["invalid"])
+    emit(data, args.json, lines)
+    return 1 if incomplete or invalid_factions else 0
 
 # ---------- doctor（環境檢查，fail-closed 明示） ----------
 
@@ -911,7 +1057,9 @@ def build_parser():
     pg.set_defaults(fn=cmd_gaps)
 
     pk = sub.add_parser("skills", parents=[common],
-                        help="技能管理盤點：註冊/版本/參數缺口（唯讀實盤點）")
+                        help="技能管理盤點與派系樹：註冊/版本/參數/faction（唯讀）")
+    pk.add_argument("--tree", action="store_true",
+                    help="依 SKILL.md faction 欄位顯示派系樹與技能級熟練度")
     pk.set_defaults(fn=cmd_skills)
 
     pv = sub.add_parser("vault", parents=[common],

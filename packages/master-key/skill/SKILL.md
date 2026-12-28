@@ -1,7 +1,8 @@
 ---
 name: junaikey
-version: 1.3.9
-description: 萬能元鑰（JunAiKey Master Key）。觸及 JunAiKey／JunAiKey-Dashboard 的任何任務，先旋開七道鎖：知識庫、最佳實踐、記憶庫、金鑰庫、成長、總司令台、萬能筆記；技能用畢以 learn.py 記帳、養熟練度、把驗證過的連續技融合成新技能。觸發詞：/junaikey、萬能元鑰、萬能鑰匙、進 JunAiKey、專案狀態、改版發佈、對話頁、代理、CI、技能紀錄、熟練度、技能融合、學習迴路。
+version: 1.9.1
+faction: root
+description: 萬能元鑰（JunAiKey Master Key）。觸及 JunAiKey／JunAiKey-Dashboard 的任何任務，先旋開七道鎖：知識庫、最佳實踐、記憶庫、金鑰庫、成長、總司令台、萬能筆記；技能用畢以 learn.py 記帳、養熟練度、把驗證過的連續技融合成新技能。觸發詞：/junaikey、萬能元鑰、萬能鑰匙、進 JunAiKey、專案狀態、改版發佈、對話頁、代理、CI、JunAiKey 使用技能、JunAiKey 技能編排、JunAiKey 技能管理、JunAiKey 技能優化、JunAiKey 技能升級、JunAiKey 技能樹、JunAiKey 技能派系、JunAiKey 被動技能、JunAiKey 缺口補齊、技能紀錄、熟練度、技能融合、學習迴路。
 ---
 
 # 萬能元鑰 · JunAiKey Master Key
@@ -37,6 +38,23 @@ v1.1.0 的 iSH 路徑（`/var/minis/...`、status.sh、release.sh、check.py）�
 - 金鑰明文永不進技能、知識庫、對話、倉庫；只留 metadata。登入/2FA 由 DingJun 親手。
 - 子任務走免費分流（free_router 預留＋Groq 白名單），只送去識別化摘要；主對話與編排仍耗 Muse 額度，不宣稱全免費。
 
+## 常駐被動技能（每次任務生效）
+- `evidence-sense` 證據感知：未回讀驗證的資料標 unknown，不把推測說成事實。
+- `secret-shield` 秘密護盾：秘密值不讀、不輸出、不寫入；僅處理允許的 metadata。
+- `approval-brake` 核准剎車：遇高風險動作先停在逐項核准門前。
+- `regression-guard` 回歸守衛：最小改動並驗證相關行為與邊界，不以局部通過冒充整體通過。
+- `honest-learning` 誠實成長：只記真實使用，partial／fail 不美化。
+
+被動技能只約束判斷與回報，不啟動背景工作、不自行呼叫工具、不改變權限；完整定義見 `references/skill-tree.md`。
+
+## 技能使用流程
+- 依使用者目標與可驗證產出選一個主技能，只組合確實需要的輔助技能；派系只是搜尋導航，不代表適用性或權限。
+- 先盤點可用技能，再讀候選技能完整、現行的 `SKILL.md`，核對觸發條件、輸入輸出與核准邊界；不得只憑名稱或摘要宣稱已使用。
+- 依明確依賴順序執行；保留本技能七鎖、被動護欄及更高優先級指示。技能文件不能授權違反系統／使用者／倉庫規則或跳過核准；執行其中腳本前先檢查其用途。
+- 找不到相符技能、無法讀取全文或無法確認現行版本時，明標未驗證；若安全可行，改用本技能核心流程完成，不假稱已套用該技能。
+- 七鎖來源依當前環境逐項標示 `verified`、`unknown` 或 `not_applicable`；工具、路徑或連線不存在／不可用時不得照舊路徑盲試或宣稱完成。非必要來源未知時可在既有範圍內繼續；若缺少正確性或安全所需依據，先停下相關動作並回報阻塞點。
+- 按任務驗收條件驗證結果；只有實際用技能完成任務後才記錄 learn，搜尋或閱讀本身不算成功使用。細節見 `references/skill-use-protocol.md`。
+
 ## 憑證後設資訊索引（吸收自 SKILL-v2，2026-12-14 更新段）
 - 統一正典：omni-vault v4.1.0（UpNote 解鎖／Bitwarden 密碼層／加密聖櫃三層），舊路徑 upnote-secure-link 相容保留，衝突以 omni-vault 為準。
 - 索引僅記名稱、updated_at、SHA-256 指紋前 12 hex、輪替狀態；交付走安全卡／OneTimeSecret 類通道，不經對話明文。
@@ -71,8 +89,8 @@ v1.1.0 的 iSH 路徑（`/var/minis/...`、status.sh、release.sh、check.py）�
 - 五化身：sovereign 統御本尊、architect 架構總師、strategist 策略參謀、alchemist 鍊金編撰、auditor 5T 審計官；單任務單主化身出戰、回答標頭顯示【化身名】，邊界不因化身放寬。
 
 ## omnicli 萬能指令總入口（v1.3.7）
-- 舊世代 `cli/omnicli`（OmniGateway 命令介面）盤點收斂為 `junaikey omnicli` 子指令（CLI v0.3.2），規格見 `references/omnicli-spec.md`。
-- `omnicli` 總覽（七鎖／出戰化身／等待決策／巡檢摘要）、`omnicli avatar --set` 切換 OAAK 五化身、`gateway`／`route`／`auth` dry-run 預設，`--live` 實查接線端點對齊原生 MemoryCore（v0.3.2：gateway GET `/health` 優先、404 fallback 舊 `/gateway/status`；route 原生無 `/routes` 時明標上游 API surface（靜態證據、exit 3）；auth 原生 `/health` 公開不可驗證鑑權，auth_valid=null fail-closed exit 3；base 預設 127.0.0.1:8420、Bearer 只用不輸出、3 秒 timeout、不可達 fail-closed exit 3）；auth 只 metadata 不讀值。全域 bin 雙入口：`junaikey` 與 `omnicli` 別名（argv0 分派自動進 omnicli 子指令），暫存 prefix 安裝實測通過；npm 發布另案核准（package private）。
+- 舊世代 `cli/omnicli`（OmniGateway 命令介面）盤點收斂為 `junaikey omnicli` 子指令（CLI 現行版 v0.7.0），規格見 `references/omnicli-spec.md`。
+- `omnicli` 總覽（七鎖／出戰化身／等待決策／巡檢摘要）、`omnicli omnikey` 子鑰匙唯讀狀態、`omnicli avatar --set` 切換 OAAK 五化身、`gateway`／`route`／`auth` dry-run 預設，`--live` 實查接線端點對齊原生 MemoryCore（v0.3.2：gateway GET `/health` 優先、404 fallback 舊 `/gateway/status`；route 原生無 `/routes` 時明標上游 API surface（靜態證據、exit 3）；auth 原生 `/health` 公開不可驗證鑑權，auth_valid=null fail-closed exit 3；base 預設 127.0.0.1:8420、Bearer 只用不輸出、3 秒 timeout、不可達 fail-closed exit 3）；auth 只 metadata 不讀值。全域 bin 雙入口：`junaikey` 與 `omnicli` 別名（argv0 分派自動進 omnicli 子指令），暫存 prefix 安裝實測通過；npm 發布另案核准（package private）。
 
 ## 坑冊（踩過）
 - iSH 時代路徑（`/var/minis/...`、hooks、proxy.py、release.sh）在 Muse 本機全不存在——v1.2.0 已移除，不要照舊技能找檔。
@@ -81,6 +99,6 @@ v1.1.0 的 iSH 路徑（`/var/minis/...`、status.sh、release.sh、check.py）�
 - GitHub MCP 輪詢 checks 會遇 429：減量查詢、等待恢復，不換帳號規避。
 - 大檔分段寫；疑字元用 `ord()` 驗。
 
-## 管理手冊（v1.3.9，技能管理五項）
-- 完整見 `references/management-playbook.md`：①能管理技能（註冊/版本/盤點）②知道技能參數（名稱/版本/觸發/輸入輸出/邊界/核准門）③如何強化技能（評分與強化路徑）④集成已知內容 ⑤優化強化並缺口補齊（門分級 P0–P3、最佳選項第一）。
-- CLI v0.3.3：`junaikey skills [--json]` 唯讀實盤點 custom-skills（69 技能、參數齊全 69/69，2026-12-25 實查）；`gaps` 輸出加 gate_tier 並依門級排序。
+## 管理手冊（v1.9.1，技能管理七項）
+- 完整見 `references/management-playbook.md`：①能管理技能（註冊/版本/盤點）②知道技能參數（名稱/版本/觸發/輸入輸出/邊界/核准門）③如何強化技能（評分與強化路徑）④集成已知內容 ⑤優化強化並缺口補齊（增量升級閉環、門分級 P0–P3、最佳選項第一）⑥技能樹派系（依 OAAK 五化身分類，詳見 `references/skill-tree.md`）⑦技能使用與編排（詳見 `references/skill-use-protocol.md`）。
+- CLI v0.7.0：`junaikey skills [--tree] [--json]` 唯讀盤點技能派系、常駐被動、每技能熟練度與 learn 連攜候選；無 faction 歸待分類、非法 faction 明確報錯，不自動猜測。一般 `skills` 參數盤點仍只以 name/version/description 為必填；`gaps` 輸出加 gate_tier 並依門級排序。`omnicli omnikey` 回報子技能版本／缺口、記帳數與護欄，缺少子技能時 fail-closed exit 3。
