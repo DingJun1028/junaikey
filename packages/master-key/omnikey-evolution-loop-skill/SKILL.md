@@ -2,12 +2,13 @@
 name: omnikey-evolution-loop
 version: 0.1.0-draft
 status: draft
+faction: auditor
 description: 萬能鑰匙進化迴路（草稿 0.1.0-draft，待升版核准）。融合 junaikey → omnikey → self-evolution 的單項具名任務五步閉環：開鑰召回 → 逐鎖查核 → 最小完整執行 → 回讀驗證 → learn.py 記帳。觸發詞：/omnikey-loop、進化迴路、閉環驗證。
 ---
 
 # omnikey-evolution-loop（草稿 0.1.0-draft，未定版）
 
-> **融合來源**：`junaikey`（v1.3.9 母鑰正典）→ `omnikey`（v0.1.0 子鑰匙執行層）→ `self-evolution`（v0.1.0-junaikey.1 記憶／復盤／驗證）。
+> **融合來源**：`junaikey`（v1.9.1 母鑰正典）→ `omnikey`（v0.1.0 子鑰匙執行層）→ `self-evolution`（v0.1.0-junaikey.1 記憶／復盤／驗證）。
 > **地位宣告**：本技能目前為本機 `draft` 草稿，實戰驗證後須由 DingJun 明確核准才可升版（promote）為正式版並同步至 `DingJun1028/junaikey`。
 
 ## 適用場景與邊界

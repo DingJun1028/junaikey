@@ -330,10 +330,75 @@ def main():
         # skills 盤點：暫存技能目錄實盤點＋缺口判定
         _sk = os.path.join(tmp, "skills"); os.makedirs(os.path.join(_sk, "demo"))
         with open(os.path.join(_sk, "demo", "SKILL.md"), "w") as _f:
-            _f.write("---\nname: demo\nversion: 0.1.0\ndescription: d\n---\n")
+            _f.write("---\nname: demo\nversion: 0.1.0\ndescription: d\nfaction: strategist\n---\n")
         os.environ["JUNAIKEY_SKILLS_DIR"] = _sk
         code, _out, _err = run(["skills", "--json"]); d = json.loads(_out)
         check("skills 盤點齊全", code == 0 and d["total"] == 1 and d["incomplete"] == 0)
+        check("skills 盤點讀取 faction metadata",
+              d["skills"][0]["faction"] == "strategist")
+        run(["learn", "record", "--skill", "demo", "--outcome", "success",
+             "--note", "技能樹進度測試"])
+
+        os.makedirs(os.path.join(_sk, "root"))
+        with open(os.path.join(_sk, "root", "SKILL.md"), "w") as _f:
+            _f.write("---\nname: root\nversion: 1.0\ndescription: root\nfaction: root\n---\n")
+        os.makedirs(os.path.join(_sk, "unassigned"))
+        with open(os.path.join(_sk, "unassigned", "SKILL.md"), "w") as _f:
+            _f.write("---\nname: unassigned\nversion: 1.0\ndescription: none\n---\n")
+        for _ in range(2):
+            run(["learn", "record", "--skill", "demo", "--combo", "demo->root",
+                 "--outcome", "success", "--note", "已驗證連攜"])
+        run(["learn", "record", "--skill", "unassigned",
+             "--combo", "unassigned->demo", "--outcome", "partial",
+             "--note", "連攜觀察"])
+        run(["learn", "record", "--skill", "demo", "--combo", "demo->missing",
+             "--outcome", "success", "--note", "未知節點不列入"])
+        code, _out, _err = run(["skills", "--tree", "--json"]); d = json.loads(_out)
+        _factions = {b["slug"]: b["skills"] for b in d["tree"]["factions"]}
+        _combos = {(c["source"], c["target"]): c for c in d["tree"]["combos"]}
+        check("skills tree groups root, faction, and unassigned",
+              code == 0 and len(d["tree"]["root"]) == 1
+              and len(_factions["strategist"]) == 1
+              and len(d["tree"]["unassigned"]) == 1
+              and d["tree"]["invalid"] == []
+              and _factions["strategist"][0]["proficiency"]["grade"] == "熟練"
+              and _factions["strategist"][0]["proficiency"]["total"] == 4
+              and d["tree"]["root"][0]["proficiency"]["grade"] == "未習")
+        check("skills tree includes always-on non-executing passives",
+              {s["slug"] for s in d["tree"]["passives"]} == {
+                  "evidence-sense", "secret-shield", "approval-brake",
+                  "regression-guard", "honest-learning"}
+              and all(s["always_on"] and not s["auto_execute"]
+                      for s in d["tree"]["passives"]))
+        check("skills tree derives bounded combo candidates from learn records",
+              set(_combos) == {("demo", "root"), ("unassigned", "demo")}
+              and _combos[("demo", "root")]["status"] == "candidate"
+              and _combos[("demo", "root")]["success"] == 2
+              and _combos[("unassigned", "demo")]["status"] == "observed")
+
+        os.makedirs(os.path.join(_sk, "invalid"))
+        with open(os.path.join(_sk, "invalid", "SKILL.md"), "w") as _f:
+            _f.write("---\nname: invalid\nversion: 1.0\ndescription: bad\nfaction: dragon\n---\n")
+        code, _out, _err = run(["skills", "--tree", "--json"]); d = json.loads(_out)
+        check("skills tree rejects unknown faction",
+              code == 1 and [r["slug"] for r in d["tree"]["invalid"]] == ["invalid"]
+              and d["tree"]["invalid"][0]["faction"] == "dragon")
+        code, _out, _err = run(["skills", "--tree"])
+        check("skills tree text explains invalid faction",
+              code == 1 and "無效派系" in _out and "faction=dragon" in _out)
+        os.remove(os.path.join(_sk, "invalid", "SKILL.md"))
+        os.rmdir(os.path.join(_sk, "invalid"))
+
+        _state_dir = os.environ["JUNAIKEY_STATE_DIR"]
+        _bad_state = os.path.join(tmp, "bad-state")
+        os.makedirs(_bad_state)
+        with open(os.path.join(_bad_state, "learn.jsonl"), "w") as _f:
+            _f.write("{invalid json}\n")
+        os.environ["JUNAIKEY_STATE_DIR"] = _bad_state
+        code, _out, _err = run(["skills", "--tree"])
+        check("skills tree malformed learn log fail-closed",
+              code == 3 and "fail-closed" in _err)
+        os.environ["JUNAIKEY_STATE_DIR"] = _state_dir
 
         # omnicli omnikey（v0.3.4）：缺技能 fail-closed exit 3；齊全 exit 0 且護欄齊備
         code, _out, _err = run(["omnicli", "omnikey", "--json"]); d = json.loads(_out)
