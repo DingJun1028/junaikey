@@ -51,3 +51,5 @@ python3 packages/master-key/cli/junaikey.py doctor --json
 
 邊界：總司令台（Dashboard JS 渲染）與 CI 真值預設不連網驗證，status 明標
 `unknown`；金鑰庫索引不存在時標 unknown 並 exit 3，不以推測填充。
+
+<!-- CI trigger: 2027-01-02 -->
