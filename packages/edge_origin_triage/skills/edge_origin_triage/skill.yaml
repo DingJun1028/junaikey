@@ -1,0 +1,9 @@
+name: edge_origin_triage
+title: Edge error and origin liveness triage
+description: 判定 Cloudflare 邊緣 5xx 與逾時來自 origin 機器故障還是應用層，含 anycast DNS 誤判防範、tunnel 狀態查法與 origin 直連探測的監控落點。
+category: Work and knowledge
+include_in_prompt: true
+skill_improvement:
+  managed: false
+  status: draft
+  note: 由 2027-01-02 esggo.co 522 事故實作經驗手寫而成，尚未累積量測視窗，不套用自動改進流程。
