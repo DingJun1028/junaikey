@@ -1,23 +1,23 @@
-# OmnieGenie 萬能精靈代理系統
+# OmniGenie 萬能精靈代理系統
 
 狀態：命名規範（2027-01-02 定案）。適用全系統，含 Cloudflare Workers AI 代理層與 LINE 推廣代理。
 
 ## 一、定義
 
-OmnieGenie（萬能精靈代理系統）是本專案的代理層總稱：負責模型路由、工具呼叫、渠道派送與合規閘的執行代理。凡「代理」語境一律稱 OmnieGenie；精靈個體稱 genie。
+OmniGenie（萬能精靈代理系統）是本專案的代理層總稱：負責模型路由、工具呼叫、渠道派送與合規閘的執行代理。凡「代理」語境一律稱 OmniGenie；精靈個體稱 genie。
 
 ## 二、用詞規範
 
 | 場合 | 正寫 | 禁用 |
 |------|------|------|
-| 系統全稱 | OmnieGenie（萬能精靈代理系統） | Genie System、精靈系統、sprite |
+| 系統全稱 | OmniGenie（萬能精靈代理系統） | Genie System、精靈系統、sprite |
 | 代理個體 | genie | gennie、Genie（單獨使用時需帶 Omnie 前綴於系統語境） |
-| 程式識別字 | genie、omnieGenie、GENIE_* | sprite、gennie、workerAi（作為代理命名時） |
+| 程式識別字 | genie、omniGenie、GENIE_* | sprite、gennie、workerAi（作為代理命名時） |
 
 - 「sprite」與「gennie」一律視為舊拼／錯拼，不得再用。
-- 圖示集、素材集不屬 OmnieGenie，命名不得借用本詞。
+- 圖示集、素材集不屬 OmniGenie，命名不得借用本詞。
 
-## 三、構成（OmnieGenie 代理層）
+## 三、構成（OmniGenie 代理層）
 
 1. 模型路由代理：Cloudflare Workers AI 路由與供應商切換（例：smart-ai-router、ai-station-proxy）。
 2. 任務代理：排程、修復、同步（例：esggo-auto-repair、omniesggo-sync-worker）。
