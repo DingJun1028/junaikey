@@ -3,56 +3,37 @@
  * 實現萬能雙向同步永憶智慧知識庫
  */
 
-import React, { useState, useEffect, useRef } from 'react';
-import type { SystemState, AITableRecord, AITableConfig } from './types';
+import React, { useState } from 'react';
+import type { SystemState, AITableRecord } from './types';
 
-export const AITableIntegration: React.FC<{ 
-  state: SystemState; 
-  onSyncComplete?: (records: AITableRecord[]) => void 
-}> = ({ state, onSyncComplete }) => {
-  const [config, setConfig] = useState<AITableConfig>({
-    baseId: '',
-    tableName: '萬能智慧知識庫',
-    apiKey: '',
-    syncEnabled: false,
-    bidirectional: true
-  });
-  
-  const [records, setRecords] = useState<AITableRecord[]>([]);
+export type AITableSyncDirection = 'bidirectional' | 'to-remote' | 'from-remote';
+
+export interface AITableSyncAdapter {
+  /**
+   * Resolve only after the requested sync is applied safely. Implementations own
+   * credentials, conflict handling, and compare-and-set writes on the server.
+   */
+  sync(direction: AITableSyncDirection, localRecords: AITableRecord[]): Promise<AITableRecord[]>;
+}
+
+export const AITableIntegration: React.FC<{
+  state: SystemState;
+  syncAdapter?: AITableSyncAdapter;
+  onSyncComplete?: (records: AITableRecord[]) => void;
+}> = ({ state, syncAdapter, onSyncComplete }) => {
+  const [records, setRecords] = useState<AITableRecord[]>(
+    () => AITableUtils.systemStateToRecords(state),
+  );
   const [isSyncing, setIsSyncing] = useState(false);
-  const [syncStatus, setSyncStatus] = useState<'idle' | 'syncing' | 'success' | 'error'>('idle');
+  const [syncStatus, setSyncStatus] = useState<'unavailable' | 'idle' | 'syncing' | 'success' | 'error'>(
+    syncAdapter ? 'idle' : 'unavailable',
+  );
+  const [syncError, setSyncError] = useState<string | null>(null);
   const [lastSyncTime, setLastSyncTime] = useState<Date | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
-  
-  // 模擬 AITable 數據
-  const mockRecords: AITableRecord[] = [
-    {
-      id: 'aitable-1',
-      title: '系統架構優化方案',
-      content: '基於四大宇宙公理，我們需要優化萬能宇宙儀表板的性能和用戶體驗...',
-      category: '系統設計',
-      tags: ['架構', '性能', '優化'],
-      timestamp: new Date(Date.now() - 86400000),
-      source: 'system',
-      confidence: 0.95,
-      metadata: { importance: 'high', relatedTo: 'cosmic-universe' }
-    },
-    {
-      id: 'aitable-2',
-      title: '元素精靈進化路徑',
-      content: '鋒靈、森靈等12種元素精靈的進化條件和能力提升方案...',
-      category: '元素精靈',
-      tags: ['進化', '能力', '覺醒'],
-      timestamp: new Date(Date.now() - 172800000),
-      source: 'junai',
-      confidence: 0.88,
-      metadata: { evolutionStage: 'resonance' }
-    }
-  ];
 
-  // 獲取類別列表
-  const categories = ['all', ...Array.from(new Set(mockRecords.map(r => r.category)))];
+  const categories = ['all', ...Array.from(new Set(records.map(r => r.category)))];
 
   // 過濾記錄
   const filteredRecords = records.filter(record => {
@@ -66,94 +47,29 @@ export const AITableIntegration: React.FC<{
     return matchesSearch && matchesCategory;
   });
 
-  // 雙向同步函數
-  const performBidirectionalSync = async () => {
+  const performSync = async (direction: AITableSyncDirection) => {
+    if (!syncAdapter) return;
+
     setIsSyncing(true);
     setSyncStatus('syncing');
+    setSyncError(null);
     
     try {
-      // 模擬同步到 AITable
-      await new Promise(resolve => setTimeout(resolve, 2000));
-      
-      // 模擬從 AITable 獲取數據
-      const updatedRecords = [...mockRecords, ...records];
+      const updatedRecords = await syncAdapter.sync(
+        direction,
+        records,
+      );
       setRecords(updatedRecords);
       setLastSyncTime(new Date());
       setSyncStatus('success');
-      
-      // 調用回調函數
-      if (onSyncComplete) {
-        onSyncComplete(updatedRecords);
-      }
-      
-      // 更新系統狀態
-      console.log('萬能雙向同步完成，記錄數量:', updatedRecords.length);
+      onSyncComplete?.(updatedRecords);
     } catch (error) {
       setSyncStatus('error');
-      console.error('同步失敗:', error);
+      setSyncError(error instanceof Error ? error.message : '同步服務發生未知錯誤');
     } finally {
       setIsSyncing(false);
     }
   };
-
-  // 單向同步到 AITable
-  const syncToAITable = async () => {
-    setIsSyncing(true);
-    setSyncStatus('syncing');
-    
-    try {
-      // 模擬將系統數據同步到 AITable
-      await new Promise(resolve => setTimeout(resolve, 1500));
-      
-      setSyncStatus('success');
-      setLastSyncTime(new Date());
-      
-      console.log('同步到 AITable 完成');
-    } catch (error) {
-      setSyncStatus('error');
-      console.error('同步到 AITable 失敗:', error);
-    } finally {
-      setIsSyncing(false);
-    }
-  };
-
-  // 從 AITable 獲取數據
-  const syncFromAITable = async () => {
-    setIsSyncing(true);
-    setSyncStatus('syncing');
-    
-    try {
-      // 模擬從 AITable 獲取數據
-      await new Promise(resolve => setTimeout(resolve, 1500));
-      
-      setRecords(mockRecords);
-      setLastSyncTime(new Date());
-      setSyncStatus('success');
-      
-      console.log('從 AITable 獲取數據完成');
-    } catch (error) {
-      setSyncStatus('error');
-      console.error('從 AITable 獲取數據失敗:', error);
-    } finally {
-      setIsSyncing(false);
-    }
-  };
-
-  // 添加新記錄
-  const addNewRecord = (record: Omit<AITableRecord, 'id' | 'timestamp'>) => {
-    const newRecord: AITableRecord = {
-      ...record,
-      id: `aitable-${Date.now()}`,
-      timestamp: new Date()
-    };
-    
-    setRecords(prev => [newRecord, ...prev]);
-  };
-
-  // 初始化記錄
-  useEffect(() => {
-    setRecords(mockRecords);
-  }, []);
 
   return (
     <div className="aitable-integration bg-gray-800 rounded-lg p-6 mt-6">
@@ -170,65 +86,22 @@ export const AITableIntegration: React.FC<{
             {syncStatus === 'syncing' && '同步中...'}
             {syncStatus === 'success' && '同步完成'}
             {syncStatus === 'error' && '同步失敗'}
+            {syncStatus === 'unavailable' && '同步服務未連接'}
           </span>
         </div>
       </div>
 
-      {/* 配置區域 */}
-      <div className="mb-6 p-4 bg-gray-700 rounded-lg">
-        <h4 className="text-lg font-medium mb-3 text-emerald-300">AITable 配置</h4>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-sm font-medium mb-1">Base ID</label>
-            <input
-              type="text"
-              className="w-full p-2 bg-gray-600 border border-gray-500 rounded text-white"
-              value={config.baseId}
-              onChange={(e) => setConfig({...config, baseId: e.target.value})}
-              placeholder="輸入 AITable Base ID"
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium mb-1">API Key</label>
-            <input
-              type="password"
-              className="w-full p-2 bg-gray-600 border border-gray-500 rounded text-white"
-              value={config.apiKey}
-              onChange={(e) => setConfig({...config, apiKey: e.target.value})}
-              placeholder="輸入 AITable API Key"
-            />
-          </div>
-        </div>
-        
-        <div className="flex items-center mt-3 space-x-4">
-          <label className="flex items-center">
-            <input
-              type="checkbox"
-              className="mr-2"
-              checked={config.syncEnabled}
-              onChange={(e) => setConfig({...config, syncEnabled: e.target.checked})}
-            />
-            <span className="text-sm">啟用同步</span>
-          </label>
-          
-          <label className="flex items-center">
-            <input
-              type="checkbox"
-              className="mr-2"
-              checked={config.bidirectional}
-              onChange={(e) => setConfig({...config, bidirectional: e.target.checked})}
-              disabled={!config.syncEnabled}
-            />
-            <span className="text-sm">雙向同步</span>
-          </label>
-        </div>
-      </div>
+      {!syncAdapter && (
+        <p className="mb-6 rounded-lg border border-amber-700 bg-amber-950 p-4 text-sm text-amber-200">
+          尚未連接安全同步服務。此頁不收集或保存 API 金鑰；未配置具衝突檢查與版本比對的後端前，不會執行同步。
+        </p>
+      )}
 
       {/* 同步控制 */}
       <div className="mb-6 flex flex-wrap gap-3">
         <button
-          onClick={performBidirectionalSync}
-          disabled={isSyncing || !config.syncEnabled}
+          onClick={() => performSync('bidirectional')}
+          disabled={isSyncing || !syncAdapter}
           className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded disabled:opacity-50 disabled:cursor-not-allowed"
         >
           <i className="fas fa-sync-alt mr-2"></i>
@@ -236,8 +109,8 @@ export const AITableIntegration: React.FC<{
         </button>
         
         <button
-          onClick={syncToAITable}
-          disabled={isSyncing || !config.syncEnabled || !config.bidirectional}
+          onClick={() => performSync('to-remote')}
+          disabled={isSyncing || !syncAdapter}
           className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded disabled:opacity-50 disabled:cursor-not-allowed"
         >
           <i className="fas fa-upload mr-2"></i>
@@ -245,8 +118,8 @@ export const AITableIntegration: React.FC<{
         </button>
         
         <button
-          onClick={syncFromAITable}
-          disabled={isSyncing || !config.syncEnabled}
+          onClick={() => performSync('from-remote')}
+          disabled={isSyncing || !syncAdapter}
           className="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded disabled:opacity-50 disabled:cursor-not-allowed"
         >
           <i className="fas fa-download mr-2"></i>
@@ -259,6 +132,7 @@ export const AITableIntegration: React.FC<{
             最後同步: {lastSyncTime.toLocaleString('zh-TW')}
           </div>
         )}
+        {syncError && <p role="alert" className="mb-4 text-sm text-red-300">{syncError}</p>}
       </div>
 
       {/* 搜索和過濾 */}
@@ -359,7 +233,9 @@ export const AITableIntegration: React.FC<{
           </div>
           <div>
             <div className="text-2xl font-bold text-yellow-400">
-              {(records.reduce((sum, r) => sum + r.confidence, 0) / records.length * 100).toFixed(0)}%
+              {records.length
+                ? (records.reduce((sum, r) => sum + r.confidence, 0) / records.length * 100).toFixed(0)
+                : '0'}%
             </div>
             <div className="text-xs text-gray-400">平均信心度</div>
           </div>
@@ -435,18 +311,5 @@ export class AITableUtils {
     });
     
     return records;
-  }
-  
-  /**
-   * 生成 AITable 配置的默認值
-   */
-  static getDefaultConfig(): AITableConfig {
-    return {
-      baseId: '',
-      tableName: '萬能智慧知識庫',
-      apiKey: '',
-      syncEnabled: false,
-      bidirectional: true
-    };
   }
 }

@@ -5,8 +5,7 @@
  * 實現四大宇宙公理與四大聖柱的完美融合
  */
 
-import { useState, useEffect, useReducer, useRef } from 'react';
-import * as d3 from 'd3';
+import { useState, useEffect, useReducer } from 'react';
 
 // === 類型定義：符合四大宇宙公理 ===
 // 正典：JunAiKey（2026-12-11 裁決，取代舊 Planeswalker 字面值；舊序列化值需遷移）
@@ -79,12 +78,27 @@ interface SystemState {
   };
 }
 
+interface LifecyclePoint {
+  id: string;
+  name: string;
+  type: 'event' | 'problem' | 'solution';
+  y: number;
+  color: ElementColor;
+}
+
+let cardSequence = 0;
+
+function createCardId(prefix: string): string {
+  const randomUUID = globalThis.crypto?.randomUUID?.();
+  return `${prefix}-${randomUUID ?? `${Date.now()}-${++cardSequence}`}`;
+}
+
 // === 萬能宇宙生成器核心 ===
 export const CosmicGenerator: React.FC = () => {
   // 系統狀態 (核心宇宙狀態)
   const [state, dispatch] = useReducer(cosmicReducer, initialState);
   const [evolutionCycle, setEvolutionCycle] = useState(0);
-  const [lifecycleData, setLifecycleData] = useState<any[]>([]);
+  const [lifecycleData, setLifecycleData] = useState<LifecyclePoint[]>([]);
   
   // 奧義循環引擎 (驅動宇宙進化)
   useEffect(() => {
@@ -99,7 +113,6 @@ export const CosmicGenerator: React.FC = () => {
 
   // 初始化宇宙
   useEffect(() => {
-    generateInitialEvents(dispatch);
     updateLifecycleData();
   }, []);
 
@@ -149,7 +162,7 @@ const cosmicReducer = (state: SystemState, action: any): SystemState => {
     // 新事件生成 (從數據面)
     case 'GENERATE_EVENT':
       const newEvent: EventCard = {
-        id: `EVENT-${Date.now()}`,
+        id: createCardId('EVENT'),
         name: action.name,
         type: 'EVENT',
         color: '🌪',
@@ -182,7 +195,7 @@ const cosmicReducer = (state: SystemState, action: any): SystemState => {
       if (!event) return state;
       
       const newProblem: ProblemCard = {
-        id: `PROBLEM-${Date.now()}`,
+        id: createCardId('PROBLEM'),
         name: `診斷: ${event.name}`,
         type: 'PROBLEM',
         color: '⚫',
@@ -247,76 +260,68 @@ const cosmicReducer = (state: SystemState, action: any): SystemState => {
 };
 
 // === 視覺化元件 ===
-export const LifecycleFlow: React.FC<{ data: any[] }> = ({ data }) => {
-  const svgRef = useRef<SVGSVGElement | null>(null);
-
-  useEffect(() => {
-    if (!svgRef.current || data.length === 0) return;
-
-    const svg = d3.select(svgRef.current);
-    svg.selectAll("*").remove();
-
-    const width = 800;
-    const height = 400;
-    const margin = { top: 20, right: 30, bottom: 40, left: 50 };
-
-    const g = svg
-      .attr("width", width)
-      .attr("height", height)
-      .append("g")
-      .attr("transform", `translate(${margin.left},${margin.top})`);
-
-    // 添加連接線
-    const links: any[] = [];
-    data.forEach((d: any, i: number) => {
-      if (i < data.length - 1) {
-        links.push({
-          source: { x: (i / (data.length - 1)) * (width - margin.left - margin.right), y: d.y - margin.top },
-          target: { x: ((i + 1) / (data.length - 1)) * (width - margin.left - margin.right), y: data[i + 1].y - margin.top }
-        });
-      }
-    });
-
-    const link = g.append("g")
-      .selectAll("line")
-      .data(links)
-      .enter().append("line")
-      .attr("x1", (d: any) => d.source.x)
-      .attr("y1", (d: any) => d.source.y)
-      .attr("x2", (d: any) => d.target.x)
-      .attr("y2", (d: any) => d.target.y)
-      .attr("stroke", "#4a5568")
-      .attr("stroke-width", 2)
-      .attr("stroke-dasharray", "5,5");
-
-    // 添加節點
-    const node = g.selectAll("circle")
-      .data(data)
-      .enter().append("circle")
-      .attr("cx", (d: any, i: number) => (i / (data.length - 1)) * (width - margin.left - margin.right))
-      .attr("cy", (d: any) => d.y - margin.top)
-      .attr("r", 8)
-      .attr("fill", (d: any) => getColor(d.color))
-      .attr("stroke", "#fff")
-      .attr("stroke-width", 2);
-
-    // 添加標籤
-    const label = g.selectAll("text")
-      .data(data)
-      .enter().append("text")
-      .attr("x", (d: any, i: number) => (i / (data.length - 1)) * (width - margin.left - margin.right))
-      .attr("y", (d: any) => d.y - margin.top - 15)
-      .attr("text-anchor", "middle")
-      .style("fill", "#e2e8f0")
-      .style("font-size", "12px")
-      .text(d => d.name);
-  }, [data]);
-
+export const LifecycleFlow: React.FC<{ data: LifecyclePoint[] }> = ({ data }) => {
+  const width = 800;
+  const height = 400;
+  const margin = { top: 20, right: 30, bottom: 40, left: 50 };
+  const plotWidth = width - margin.left - margin.right;
+  const points = data.map((point, index) => ({
+    ...point,
+    x: margin.left + (data.length > 1 ? (index / (data.length - 1)) * plotWidth : plotWidth / 2),
+    y: point.y,
+  }));
   return (
     <div className="lifecycle-flow bg-gray-800 rounded-lg p-6 mt-6">
       <h3 className="text-xl font-bold mb-4 text-center">創元循環生命週期</h3>
       <div className="flex justify-center">
-        <svg ref={svgRef} width="800" height="400"></svg>
+        {data.length === 0 ? (
+          <p className="lifecycle-empty" role="status">尚無生命週期資料</p>
+        ) : (
+          <svg
+            className="lifecycle-chart"
+            viewBox={`0 0 ${width} ${height}`}
+            role="img"
+            aria-label="事件、問題與解決方案的生命週期流程"
+            preserveAspectRatio="xMidYMid meet"
+          >
+            {points.slice(0, -1).map((point, index) => {
+              const next = points[index + 1];
+              return (
+                <line
+                  key={`link-${point.id}-${next.id}`}
+                  x1={point.x}
+                  y1={point.y}
+                  x2={next.x}
+                  y2={next.y}
+                  stroke="#64748b"
+                  strokeWidth="2"
+                  strokeDasharray="5 5"
+                />
+              );
+            })}
+            {points.map((point) => (
+              <g key={point.id} className={`lifecycle-node ${point.type}`}>
+                <circle
+                  cx={point.x}
+                  cy={point.y}
+                  r="8"
+                  fill={getColor(point.color)}
+                  stroke="#fff"
+                  strokeWidth="2"
+                />
+                <text
+                  x={point.x}
+                  y={point.y - 16}
+                  textAnchor="middle"
+                  fill="#e2e8f0"
+                  fontSize="12"
+                >
+                  {point.name}
+                </text>
+              </g>
+            ))}
+          </svg>
+        )}
       </div>
     </div>
   );
@@ -466,7 +471,7 @@ const ExecutionPane: React.FC<{
     if (!problem) return;
 
     const solution: SolutionCard = {
-      id: `SOLUTION-${Date.now()}`,
+      id: createCardId('SOLUTION'),
       name: `解決: ${problem.name}`,
       type: 'SOLUTION',
       color: '🟢',
@@ -713,7 +718,44 @@ const initialState: SystemState = {
     maintainability: 8.7
   },
   cards: {
-    events: [],
+    events: [
+      {
+        id: 'EVENT-initial-data-flow',
+        name: '數據流斷裂',
+        type: 'EVENT',
+        color: '🌪',
+        rarity: 'COMMON',
+        description: '監測到資料流異常中斷',
+        cosmicLink: { axiom: 'CHRONICLE', pillar: 'SPEED' },
+        commit: {
+          author: '萬能監控體',
+          cycle: '週期1.1',
+          purpose: '保障數據管道完整性'
+        },
+        triggerCondition: '外部API連續3週期無響應',
+        detectedBy: '邊界感知器',
+        relatedModule: '萬能同步矩陣',
+        timestamp: new Date()
+      },
+      {
+        id: 'EVENT-initial-creator-intent',
+        name: '匠人意圖顯現',
+        type: 'EVENT',
+        color: '💫',
+        rarity: 'COMMON',
+        description: '檢測到高層級創造指令',
+        cosmicLink: { axiom: 'UNIFIED', pillar: 'EVOLUTION' },
+        commit: {
+          author: '萬能監控體',
+          cycle: '週期1.2',
+          purpose: '捕獲創世者意圖'
+        },
+        triggerCondition: '第一建築師提交新專案',
+        detectedBy: '邊界感知器',
+        relatedModule: '萬能接口協議',
+        timestamp: new Date()
+      }
+    ],
     problems: [],
     solutions: []
   },
@@ -722,33 +764,6 @@ const initialState: SystemState = {
     loyalty: 5
   }
 };
-
-function generateInitialEvents(dispatch: React.Dispatch<any>) {
-  // 生成初始事件
-  const events = [
-    {
-      name: "數據流斷裂", 
-      condition: "外部API連續3週期無響應",
-      description: "監測到資料流異常中斷",
-      purpose: "保障數據管道完整性",
-      module: "萬能同步矩陣"
-    },
-    {
-      name: "匠人意圖顯現", 
-      condition: "第一建築師提交新專案",
-      description: "檢測到高層級創造指令",
-      purpose: "捕獲創世者意圖",
-      module: "萬能接口協議"
-    }
-  ];
-  
-  events.forEach(event => {
-    dispatch({ 
-      type: 'GENERATE_EVENT',
-      ...event
-    });
-  });
-}
 
 // 導出主組件
 export default CosmicGenerator;

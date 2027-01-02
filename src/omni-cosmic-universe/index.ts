@@ -5,8 +5,8 @@
 
 export { OmniCosmicUniverse } from './OmniCosmicUniverse';
 
-// Re-export CosmicGenerator component from index.tsx
-export { CosmicGenerator } from './index.tsx';
+// Keep the browser dashboard separate from the server integrations barrel.
+export { CosmicGenerator } from './CosmicGenerator';
 
 // 重新匯出類型定義
 export type {
@@ -39,4 +39,5 @@ export type {
 
 // 重新匯出服務類
 export { AITableIntegration } from './AITableIntegration';
+export type { AITableSyncAdapter, AITableSyncDirection } from './AITableIntegration';
 export { AITableService } from './AITableService';

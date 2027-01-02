@@ -1,19 +1,246 @@
-/* 全域樣式 */
+/* Global foundations and responsive dashboard styles. */
 * {
   margin: 0;
   padding: 0;
   box-sizing: border-box;
 }
 
+html {
+  color-scheme: dark;
+  scroll-behavior: smooth;
+}
+
 body {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
-    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
-    sans-serif;
+  min-width: 320px;
+  min-height: 100vh;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+    'Segoe UI', 'Noto Sans TC', sans-serif;
+  line-height: 1.55;
+  color: #e5e7eb;
+  background: #080d18;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+#root {
+  min-height: 100vh;
 }
 
 code {
   font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New',
     monospace;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button,
+select {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+:focus-visible {
+  outline: 3px solid #6ee7b7;
+  outline-offset: 3px;
+}
+
+.cosmic-universe {
+  min-height: 100vh;
+  overflow-x: clip;
+  background:
+    radial-gradient(ellipse at 50% -20%, rgb(37 99 235 / 18%), transparent 55%),
+    #080d18;
+}
+
+.cosmic-universe .container {
+  width: min(100% - 2rem, 1440px);
+  margin-inline: auto;
+}
+
+.cosmic-header {
+  padding: clamp(1.5rem, 4vw, 3rem) 0;
+  border-bottom: 1px solid rgb(148 163 184 / 16%);
+  background: rgb(15 23 42 / 74%);
+}
+
+.cosmic-header h1 {
+  font-size: clamp(1.5rem, 4vw, 2.25rem);
+  line-height: 1.2;
+}
+
+.cosmic-header .flex {
+  flex-wrap: wrap;
+  gap: 1rem clamp(1.25rem, 5vw, 3rem);
+}
+
+.cosmic-universe [class~="grid"] {
+  display: grid;
+}
+
+.cosmic-universe [class~="grid-cols-1"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.cosmic-universe [class~="grid-cols-2"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.cosmic-universe [class~="gap-6"] {
+  gap: 1.25rem;
+}
+
+.cosmic-universe [class~="gap-4"] {
+  gap: 1rem;
+}
+
+.cosmic-universe .conceptual-pane,
+.cosmic-universe .execution-pane,
+.cosmic-universe .data-pane,
+.cosmic-universe .lifecycle-flow,
+.cosmic-universe .omni-circle,
+.cosmic-universe .evolution-stats {
+  min-width: 0;
+  border: 1px solid rgb(148 163 184 / 17%);
+  border-radius: 1rem;
+  background: linear-gradient(145deg, rgb(30 41 59 / 94%), rgb(15 23 42 / 96%));
+  box-shadow: 0 16px 36px rgb(0 0 0 / 18%);
+}
+
+.cosmic-universe .conceptual-pane,
+.cosmic-universe .execution-pane,
+.cosmic-universe .data-pane,
+.cosmic-universe .evolution-stats {
+  padding: clamp(1rem, 2vw, 1.5rem);
+}
+
+.cosmic-universe .lifecycle-flow,
+.cosmic-universe .omni-circle {
+  margin-top: 1.25rem;
+  padding: clamp(1rem, 3vw, 1.5rem);
+}
+
+.lifecycle-chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 60vh;
+}
+
+.lifecycle-empty {
+  padding: 2rem 1rem;
+  color: #94a3b8;
+  text-align: center;
+}
+
+.cosmic-universe input,
+.cosmic-universe select,
+.cosmic-universe textarea {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #475569;
+  border-radius: 0.6rem;
+  padding: 0.7rem 0.8rem;
+  color: #f8fafc;
+  background: #111827;
+}
+
+.cosmic-universe button {
+  min-height: 44px;
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: 0.65rem;
+  padding: 0.65rem 1rem;
+  color: #fff;
+  transition: filter 150ms ease, transform 150ms ease;
+}
+
+.cosmic-universe [class~="bg-green-600"] {
+  background-color: #059669;
+}
+
+.cosmic-universe [class~="bg-green-700"] {
+  background-color: #047857;
+}
+
+.cosmic-universe [class~="bg-gray-700"] {
+  background-color: #273449;
+}
+
+.cosmic-universe [class~="bg-gray-800"] {
+  background-color: #172033;
+}
+
+.cosmic-universe button:not(:disabled):hover {
+  filter: brightness(1.12);
+}
+
+.cosmic-universe button:not(:disabled):active {
+  transform: translateY(1px);
+}
+
+.cosmic-universe .card {
+  overflow-wrap: anywhere;
+  border: 1px solid rgb(148 163 184 / 12%);
+}
+
+.cosmic-universe .omni-circle {
+  overflow: hidden;
+}
+
+.cosmic-universe .omni-circle .relative {
+  min-height: 20rem;
+  height: min(80vw, 30rem);
+}
+
+.cosmic-universe .omni-circle [class~="w-96"] {
+  width: min(24rem, calc(100vw - 3rem));
+  height: min(24rem, calc(100vw - 3rem));
+}
+
+.cosmic-universe .omni-circle [class~="w-80"] {
+  width: min(20rem, calc(100vw - 3rem));
+  height: min(20rem, calc(100vw - 3rem));
+}
+
+.cosmic-universe .omni-circle [class~="w-48"] {
+  width: min(12rem, calc(100vw - 3rem));
+  height: min(12rem, calc(100vw - 3rem));
+}
+
+@media (min-width: 900px) {
+  .cosmic-universe [class~="lg:grid-cols-3"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .cosmic-universe .container {
+    width: min(100% - 1.25rem, 1440px);
+  }
+
+  .cosmic-universe [class~="grid-cols-2"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cosmic-universe .omni-circle .relative {
+    min-height: 17rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

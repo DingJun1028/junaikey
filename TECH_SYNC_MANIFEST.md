@@ -158,16 +158,14 @@ AI_TABLE_ENCRYPTION_KEY=your_encryption_key
 **繼承評級**: ⭐⭐⭐⭐ (4/5 - React 專用)
 
 **功能描述**:
-- 雙向同步 AITable
-- 自動數據轉換
-- 實時狀態監控
+- 將系統狀態映射為可檢視的知識記錄
+- 透過注入型 adapter 請求單向或雙向同步
+- 未提供 adapter 時停用同步，不顯示成功狀態
 
 **依賴項**:
 ```typescript
 {
-  "internal": [
-    "omni-cosmic-universe/AITableService"
-  ],
+  "internal": [],
   "external": [
     "react@^18.0.0",
     "react-dom@^18.0.0"
@@ -180,42 +178,32 @@ AI_TABLE_ENCRYPTION_KEY=your_encryption_key
 
 **適用場景**:
 - ✅ React 應用
-- ✅ 需要 AITable 集成
-- ✅ 雙向數據同步
+- ✅ 已有安全後端 adapter 的 AITable 整合
+- ⚠️ 本倉庫未提供可寫入 AITable 的實際 adapter
 - ❌ Vue/Angular 項目 (需適配)
 - ❌ 純後端項目
 
 **繼承代碼**:
 ```tsx
 import { AITableIntegration } from 'junaikey/omni-cosmic-universe';
+import type { AITableSyncAdapter } from 'junaikey/omni-cosmic-universe';
 
 function MyComponent() {
-  const handleSyncComplete = (records) => {
-    console.log('Synced records:', records);
-  };
+  // Provide a server-backed adapter; never pass API credentials to the browser.
+  const syncAdapter: AITableSyncAdapter | undefined = secureServerAdapter;
 
   return (
     <AITableIntegration
-      apiKey={process.env.AITABLE_API_KEY}
-      baseId="your-base-id"
-      onSyncComplete={handleSyncComplete}
+      state={systemState}
+      syncAdapter={syncAdapter}
     />
   );
 }
 ```
 
-**配置要求**:
-```typescript
-interface AITableConfig {
-  apiKey: string;          // AITable API Key
-  baseId: string;          // Base ID
-  syncEnabled: boolean;    // 啟用同步
-  bidirectional: boolean;  // 雙向同步
-  syncInterval: number;    // 同步間隔
-}
-```
+Adapter 必須在伺服器端管理憑證、處理同步衝突，並以 compare-and-set 防止覆寫競態；雙向 planner 規格見 `packages/agentsync/README.md`。沒有 adapter 時，頁面只呈現本機記錄，所有同步按鈕停用。
 
-**測試覆蓋率**: 70%
+**狀態**: UI adapter 邊界已定義；實際後端同步尚未實作或驗證。
 
 ---
 

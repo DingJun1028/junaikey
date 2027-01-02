@@ -6,7 +6,7 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom';
-import { AITableIntegration } from './AITableIntegration';
+import { AITableIntegration, AITableUtils, type AITableSyncAdapter } from './AITableIntegration';
 import type { SystemState } from './types';
 
 // 模擬 fetch API
@@ -107,105 +107,88 @@ describe('AITableIntegration', () => {
     jest.clearAllMocks();
   });
 
-  test('應該正確渲染萬能雙向同步永憶智慧知識庫', () => {
+  test('未配置安全 adapter 時不提供虛假的同步成功或瀏覽器金鑰欄位', () => {
     render(<AITableIntegration state={mockSystemState} onSyncComplete={mockOnSyncComplete} />);
     
-    // 檢查標題
     expect(screen.getByText('萬能雙向同步永憶智慧知識庫')).toBeInTheDocument();
-    
-    // 檢查配置區域
-    expect(screen.getByText('AITable 配置')).toBeInTheDocument();
-    expect(screen.getByPlaceholderText('輸入 AITable Base ID')).toBeInTheDocument();
-    expect(screen.getByPlaceholderText('輸入 AITable API Key')).toBeInTheDocument();
-    
-    // 檢查同步控制按鈕（使用按鈕選擇器）
-    expect(screen.getByRole('button', { name: '雙向同步' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '同步到 AITable' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '從 AITable 獲取' })).toBeInTheDocument();
-    
-    // 檢查搜索區域
+    expect(screen.getByText('同步服務未連接')).toBeInTheDocument();
+    expect(screen.getByText(/未配置具衝突檢查與版本比對的後端前，不會執行同步/)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/API Key/i)).not.toBeInTheDocument();
+    expect(screen.queryByPlaceholderText('輸入 AITable API Key')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '雙向同步' })).toBeDisabled();
     expect(screen.getByPlaceholderText('搜索知識庫...')).toBeInTheDocument();
   });
 
-  test('應該在啟用同步時允許同步操作', async () => {
-    render(<AITableIntegration state={mockSystemState} onSyncComplete={mockOnSyncComplete} />);
-    
-    // 點擊啟用同步
-    const enableSyncCheckbox = screen.getByLabelText('啟用同步');
-    fireEvent.click(enableSyncCheckbox);
-    
-    // 點擊雙向同步
-    const bidirectionalButton = screen.getByRole('button', { name: '雙向同步' });
-    fireEvent.click(bidirectionalButton);
-    
-    // 等待同步完成
-    await waitFor(() => {
-      expect(screen.getByText('同步中...')).toBeInTheDocument();
-    }, { timeout: 3000 });
-    
-    // 同步完成後應該顯示成功狀態
+  test('注入 adapter 完成操作後才顯示成功並回報資料', async () => {
+    const syncedRecords = AITableUtils.systemStateToRecords(mockSystemState);
+    const syncAdapter: AITableSyncAdapter = {
+      sync: jest.fn().mockResolvedValue(syncedRecords),
+    };
+    render(
+      <AITableIntegration
+        state={mockSystemState}
+        syncAdapter={syncAdapter}
+        onSyncComplete={mockOnSyncComplete}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: '雙向同步' }));
+
     await waitFor(() => {
       expect(screen.getByText('同步完成')).toBeInTheDocument();
-    }, { timeout: 3000 });
+    });
+    expect(syncAdapter.sync).toHaveBeenCalledWith('bidirectional', syncedRecords);
+    expect(mockOnSyncComplete).toHaveBeenCalledWith(syncedRecords);
+  });
+
+  test('adapter 失敗時不更新成功狀態並呈現錯誤', async () => {
+    const syncAdapter: AITableSyncAdapter = {
+      sync: jest.fn().mockRejectedValue(new Error('版本衝突')),
+    };
+    render(<AITableIntegration state={mockSystemState} syncAdapter={syncAdapter} />);
+
+    fireEvent.click(screen.getByRole('button', { name: '雙向同步' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('版本衝突');
+    expect(screen.getByText('同步失敗')).toBeInTheDocument();
   });
 
   test('應該過濾知識庫記錄', () => {
     render(<AITableIntegration state={mockSystemState} onSyncComplete={mockOnSyncComplete} />);
     
-    // 應該顯示初始的記錄
-    expect(screen.getByText('系統架構優化方案')).toBeInTheDocument();
+    expect(screen.getByText('事件: 數據流斷裂')).toBeInTheDocument();
     
     // 在搜索框中輸入進行過濾
     const searchInput = screen.getByPlaceholderText('搜索知識庫...');
-    fireEvent.change(searchInput, { target: { value: '架構' } });
+    fireEvent.change(searchInput, { target: { value: '事件:' } });
     
-    // 應該只顯示匹配的記錄
-    expect(screen.getByText('系統架構優化方案')).toBeInTheDocument();
+    expect(screen.getByText('事件: 數據流斷裂')).toBeInTheDocument();
+    expect(screen.queryByText('問題: 診斷: 數據流斷裂')).not.toBeInTheDocument();
   });
 
   test('應該按類別過濾知識庫記錄', () => {
     render(<AITableIntegration state={mockSystemState} onSyncComplete={mockOnSyncComplete} />);
     
-    // 選擇特定類別
+    // Select the category present in the current system state.
     const categorySelect = screen.getByDisplayValue('所有類別');
-    fireEvent.change(categorySelect, { target: { value: '系統設計' } });
+    fireEvent.change(categorySelect, { target: { value: '系統事件' } });
     
-    // 應該只顯示該類別的記錄
-    expect(screen.getByText('系統架構優化方案')).toBeInTheDocument();
+    expect(screen.getByText('事件: 數據流斷裂')).toBeInTheDocument();
   });
 
   test('應該正確顯示知識庫統計信息', () => {
     render(<AITableIntegration state={mockSystemState} onSyncComplete={mockOnSyncComplete} />);
     
     // 檢查統計信息（使用更具體的選擇器）
-    expect(screen.getAllByText('2')[0]).toBeInTheDocument(); // 總記錄數
-    expect(screen.getByText('1')).toBeInTheDocument(); // Jun.AI 生成
-    expect(screen.getAllByText('2')[1]).toBeInTheDocument(); // 知識類別
-  });
-
-  test('應該在同步完成後調用回調函數', async () => {
-    render(<AITableIntegration state={mockSystemState} onSyncComplete={mockOnSyncComplete} />);
-    
-    // 啟用同步
-    const enableSyncCheckbox = screen.getByLabelText('啟用同步');
-    fireEvent.click(enableSyncCheckbox);
-    
-    // 執行雙向同步
-    const bidirectionalButton = screen.getByRole('button', { name: '雙向同步' });
-    fireEvent.click(bidirectionalButton);
-    
-    // 等待同步完成
-    await waitFor(() => {
-      expect(mockOnSyncComplete).toHaveBeenCalled();
-    }, { timeout: 3000 });
+    expect(screen.getAllByText('3')).toHaveLength(2);
+    expect(screen.getByText('0')).toBeInTheDocument();
   });
 });
 
 // 測試 AITableUtils 工具函數
 describe('AITableUtils', () => {
   test('systemStateToRecords 應該正確轉換系統狀態為 AITable 記錄', () => {
-    const { systemStateToRecords } = require('./AITableIntegration');
-    const records = systemStateToRecords(mockSystemState);
+    const records = AITableUtils.systemStateToRecords(mockSystemState);
     
     // 檢查記錄數量
     expect(records.length).toBeGreaterThan(0);
@@ -218,16 +201,4 @@ describe('AITableUtils', () => {
     expect(eventRecord?.source).toBe('system');
   });
 
-  test('getDefaultConfig 應該返回默認配置', () => {
-    const { getDefaultConfig } = require('./AITableIntegration');
-    const config = getDefaultConfig();
-    
-    expect(config).toEqual({
-      baseId: '',
-      tableName: '萬能智慧知識庫',
-      apiKey: '',
-      syncEnabled: false,
-      bidirectional: true
-    });
-  });
 });

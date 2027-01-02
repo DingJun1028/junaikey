@@ -1,5 +1,13 @@
 import { createHash } from "node:crypto";
 import { Type, type Static } from "@sinclair/typebox";
+export {
+  planBidirectionalRecordSync,
+  SyncRecordSchema,
+  type BidirectionalSyncPlan,
+  type PlannedRecordWrite,
+  type SyncConflict,
+  type SyncRecord,
+} from "./bidirectional-record-sync.ts";
 
 /**
  * JunAiKey agentsync — one canonical source (AGENTS.md + skills/ + mcp.json)
