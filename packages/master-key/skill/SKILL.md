@@ -1,6 +1,6 @@
 ---
 name: junaikey
-version: 1.9.2
+version: 1.9.3
 faction: root
 description: 萬能元鑰（JunAiKey Master Key）。觸及 JunAiKey／JunAiKey-Dashboard 的任何任務，先旋開七道鎖：知識庫、最佳實踐、記憶庫、金鑰庫、成長、總司令台、萬能筆記；技能用畢以 learn.py 記帳、養熟練度、把驗證過的連續技融合成新技能。觸發詞：/junaikey、萬能元鑰、萬能鑰匙、進 JunAiKey、專案狀態、改版發佈、對話頁、代理、CI、JunAiKey 使用技能、JunAiKey 技能編排、JunAiKey 技能管理、JunAiKey 技能優化、JunAiKey 技能升級、JunAiKey 技能樹、JunAiKey 技能派系、JunAiKey 被動技能、JunAiKey 缺口補齊、技能紀錄、熟練度、技能融合、學習迴路。
 ---
@@ -78,6 +78,7 @@ v1.1.0 的 iSH 路徑（`/var/minis/...`、status.sh、release.sh、check.py）�
 ## GitHub expiring user token（2027-01-05 政策，v1.3.1）
 - 2027-01-05 起新註冊 GitHub App／OAuth app 只發 expiring user token（8 小時＋refresh 6 個月，一次性輪替）；既有 app、已發 token、installation token、PAT 不受影響。現有整合盤點零立即影響（2026-12-23 查證）。
 - 邊緣 5xx／逾時先走 `packages/edge_origin_triage/skills/edge_origin_triage/SKILL.md`（v0.1.0）：取證表、522／530／000 語義、origin 直連一格定勝負、anycast DNS 不推論 origin。
+- AITable 資料操作走 `packages/aitable-records/skills/aitable-records/SKILL.md`（v0.1.0）：`nodes` 找 `dst...` → `fields` 核欄位 → 讀寫一律先 dry-run、批次 10 筆、刪除需 `--yes`；權杖只讀 `AITABLE_API_TOKEN`，不落檔。
 - 新 app 註冊前先過 `references/github-expiring-user-token.md` 檢查清單：SDK refresh 支援（Octokit OAuth app 有缺口）、成對存庫、並發鎖、bad_refresh_token 重授權路徑、`offline_access` 先測。
 
 ## 安全喚醒包裝器（v1.3.2）

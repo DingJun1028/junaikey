@@ -1,0 +1,9 @@
+name: aitable-records
+title: AITable records read and write
+description: 以 AITable 官方 REST API 讀寫 datasheet 記錄，含 space 節點定位、欄位型別對映、批次與分頁上限、錯誤語義、dry-run 與刪除防護。
+category: Work and knowledge
+include_in_prompt: true
+skill_improvement:
+  managed: false
+  status: draft
+  note: 依 2027-01-02 官方 API 文件與既有 AITableService 實作手寫；尚未累積量測視窗，不套自動改進。
