@@ -1,9 +1,9 @@
-# JunAiKey 經驗手冊（v1.3.8，2026-12-25 經驗包裝升版）
+# JunAiKey 經驗手冊（v1.3.9，2027-01-02 經驗包裝升版）
 
 來源：learn 帳本（71 筆、成功率 0.831、精通；combo 以 junaikey、junaikey->github、junaikey->omni-vault 為主）＋ MEMORY 經驗蒸餾。
 原則：只記模式與邊界，不記秘密、個資、帳號識別值；數字為當時快照，現況以回讀為準。
 
-## 29 條經驗
+## 33 條經驗
 
 1. **七鎖先行**：知識庫／最佳實踐／記憶庫／金鑰庫／成長／總司令台／萬能筆記，開鑰 60 秒再動手；引用倉庫狀態先回讀 main／open PR，不憑記憶。
 2. **核准邊界不動線**：本機建置/測試/文件/唯讀/開 PR/打包一次跑完；寄送、合併、刪除、付款、密鑰、部署、production migration 逐項核准。授權再廣，這條線不動。
@@ -36,9 +36,16 @@
 28. **分支收斂甲乙丙分類**：甲已合併殘留／乙關閉未合併／丙無 PR 未審；甲乙丙刪除前一律逐支複驗 PR 狀態、無 open PR head，並檢查相對 main 的未合併提交與 diff（ahead/behind、檔案差異、是否已被 main 取代；已合併 PR 分支合併後新增提交、關閉未合併 PR 仍可能含需保留工作），列出需保留例外後再取得具體刪除核准（核准不能替代盤點），刪後回讀 404；收斂目標僅剩 main（例外明列）。
 29. **端點對齊 fail-closed 不假裝**：接線前查上游原生端點證據（/health 優先、舊封裝 fallback），原生無對應端點時明標靜態證據並 exit 3，公開端點不可驗證鑑權時 auth_valid=null fail-closed，不假裝實查成功。
 
+30. **邊緣與 origin 二分法**：站台 5xx／逾時先打一輪取證表——apex、www、各子網域、走 Pages 的網域、origin 直連 80 與 443。522 origin 連線逾時、530 tunnel 未連線、000 是本機連線未成立（不可與 5xx 混談）。邊緣 5xx 且 origin 直連不通即機器或網路層，改程式、重啟 Worker 都是白工；走 Pages 的網域 200 是現成對照組。
+31. **anycast DNS 陷阱**：代理開啟時 A 記錄是 Cloudflare anycast（104.21／172.67），解析結果不是真機器，用 DNS 推論 origin 死活會得到「origin 活著」的假訊號。真 origin 要讀 Cloudflare API 的 DNS content 或在設定檔釘 IP（conf/origins.json），並在監控輸出標明來源（config 或 dns）。
+32. **Actions 權杖與觸發**：GITHUB_TOKEN 是安裝權杖，打 /user 回 403，拿它驗證會把可用權杖誤判無效、私有 repo 全變 404 假紅；驗證要走私有 repo 讀取。觸發工作流用 REST POST /actions/workflows/{file}/dispatches（204），gh workflow run 走 GraphQL，TLS 不穩時直接失敗；判斷紅燈前先回讀最近一跑的 job 級結論，首跑失敗次跑轉綠屬 flake 不是根因。
+33. **幽靈目錄與幽靈寫入**：部分 repo 內 config 與 docs 目錄名建不起來（mkdir 回 File exists 或 No such file、ls 看不到、rm 刪不掉），落點改 conf／incidents 等可用名，寫入前先測目錄名。工具回報的「寫入成功」可能是幽靈（wc -c 有值但 git 看不到），新建檔案一律 shell heredoc 並以 wc -c 加 git status 雙驗。
+
 ## 反模式（踩過的坑）
 - 把子任務講成免費（本體仍耗 Muse 額度）。
 - 用快照/mock 冒充即時/真實功能；桌面寬度通過宣稱手機通過。
 - 估計冒充總數；未查證商業數字。
+- 用 DNS 解析結果宣稱 origin 活著；把 000 逾時當成站台回錯誤。
+- 機器未登入就宣稱重建完成、tunnel 未連上就宣稱站台恢復。
 - 核准卡連環跳出還叫使用者再點允許——停掉產生它的工作並明說未完成。
 - 刪除/合併批次未具名就擴大範圍。

@@ -44,6 +44,12 @@ description: Diagnose failing GitHub Actions checks by root cause before fixing 
 
 - State the verification behind every claim of fixed, such as the frozen install result, the test count or the first post fix CI result on the named commit.
 
+## Token and dispatch pitfalls (2027-01-02)
+
+- `GITHUB_TOKEN` inside Actions is an installation token: `GET /user` answers 403. Validating a token that way marks a usable token invalid and turns every private repo into a false 404. Validate by reading a private repo instead.
+- Trigger workflows with `POST /actions/workflows/{file}/dispatches` (204 on success). `gh workflow run` goes through GraphQL and dies on TLS handshake timeouts; the REST call survives the same network.
+- Before calling a check red, read job-level conclusions of the newest run for that branch. A first-run failure that turns green on the next run is a flake, not a root cause; report it as such instead of rewriting code.
+
 ## Available connectors
 
 - [GitHub](/opt/hatch/connectors/github/CONNECTOR.md) for repositories, pull requests, checks and file contents.
