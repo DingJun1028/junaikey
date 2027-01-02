@@ -86,7 +86,23 @@ jobs:
           fi
         continue-on-error: true
       
+      - name: 🔍 Check Deployment Configuration
+        id: cfg
+        env:
+          SERVER_IP: ${{ secrets.SERVER_IP }}
+          SERVER_USER: ${{ secrets.SERVER_USER }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+        run: |
+          if [ -n "$SERVER_IP" ] && [ -n "$SERVER_USER" ] && [ -n "$SSH_PRIVATE_KEY" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+            echo "✅ 部署設定齊備（$SERVER_USER@$SERVER_IP）"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=部署跳過::未設定 SERVER_IP／SERVER_USER／SSH_PRIVATE_KEY，本次不部署"
+          fi
+
       - name: 🔑 Setup SSH Key
+        if: steps.cfg.outputs.configured == 'true'
         env:
           SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
         run: |
@@ -96,15 +112,16 @@ jobs:
           ssh-keyscan -H ${{ secrets.SERVER_IP }} >> ~/.ssh/known_hosts 2>/dev/null || true
       
       - name: 🚢 Deploy to Server
+        if: steps.cfg.outputs.configured == 'true'
         env:
           SERVER_IP: ${{ secrets.SERVER_IP }}
           SERVER_USER: ${{ secrets.SERVER_USER }}
           SERVER_PATH: ${{ secrets.SERVER_PATH || '/opt/junaikey' }}
         run: |
-          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no ${SERVER_USER}@${SERVER_IP} << 'ENDSSH'
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no "${SERVER_USER}@${SERVER_IP}" "SERVER_PATH='${SERVER_PATH}' bash -s" << 'ENDSSH'
             set -e
             echo "📍 Navigating to deployment directory..."
-            cd ${SERVER_PATH}
+            cd "$SERVER_PATH"
             
             echo "🔄 Pulling latest changes from main branch..."
             git fetch origin
@@ -125,6 +142,12 @@ jobs:
             echo "🎉 Deployment completed successfully!"
           ENDSSH
       
+      - name: ⏭️ Deployment Skipped
+        if: steps.cfg.outputs.configured != 'true'
+        run: |
+          echo "⏭️ 未設定 SERVER_IP／SERVER_USER／SSH_PRIVATE_KEY，本次跳過部署（不視為失敗）"
+          echo "📋 Commit: ${{ github.sha }}"
+
       - name: 🧹 Cleanup SSH Key
         if: always()
         run: rm -f ~/.ssh/deploy_key
