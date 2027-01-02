@@ -1,4 +1,3 @@
-import { OpenAIIntegration } from './OpenAIIntegration';
 import { ModelManager } from './ModelManager';
 import { EventBus } from '../core/EventBus';
 

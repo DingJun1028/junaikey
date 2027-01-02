@@ -10,11 +10,8 @@ export { CosmicGenerator } from './CosmicGenerator';
 
 // 重新匯出類型定義
 export type {
-  AITableConfig,
   AITableRecord,
-  SystemState,
-  DatabaseConfig,
-  SyncConfig
+  SystemState
 } from './types';
 
 export type {
@@ -34,10 +31,11 @@ export type {
 } from '../integration';
 
 export type {
-  VibeCodingConfig
+  VibeConfig
 } from '../cline';
 
 // 重新匯出服務類
 export { AITableIntegration } from './AITableIntegration';
 export type { AITableSyncAdapter, AITableSyncDirection } from './AITableIntegration';
 export { AITableService } from './AITableService';
+export type { AITableGateway } from './AITableService';

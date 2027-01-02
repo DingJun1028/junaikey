@@ -39,9 +39,7 @@ export class JunAiKeyTools {
     this.elementSpiritSystem = new ElementSpiritSystem();
     this.avatarSynergyEngine = new AvatarSynergyEngine();
     this.professionEvolutionTracker = new ProfessionEvolutionTracker();
-  this.aiTableService = new AITableService({
-    encryptionKey: process.env.AI_TABLE_ENCRYPTION_KEY
-  });
+    this.aiTableService = new AITableService();
     
     this.initializeTools();
     info('JunAiKeyTools', 'Initialized JunAiKey MCP Tools');

@@ -201,9 +201,9 @@ function MyComponent() {
 }
 ```
 
-Adapter 必須在伺服器端管理憑證、處理同步衝突，並以 compare-and-set 防止覆寫競態；雙向 planner 規格見 `packages/agentsync/README.md`。沒有 adapter 時，頁面只呈現本機記錄，所有同步按鈕停用。
+Adapter 必須在伺服器端管理憑證、處理同步衝突，並以 compare-and-set 防止覆寫競態；雙向 planner 規格見 `packages/agentsync/README.md`。服務端 `AITableService` 僅接受注入的 `AITableGateway`，沒有內建遠端實作；未注入時維持停用，寫入會明確失敗。沒有 UI adapter 時，頁面只呈現本機記錄，所有同步按鈕停用。
 
-**狀態**: UI adapter 邊界已定義；實際後端同步尚未實作或驗證。
+**狀態**: UI 與服務端 adapter 邊界已定義並有回歸測試；實際後端同步尚未實作或驗證。
 
 ---
 
@@ -515,26 +515,21 @@ interface KnowledgeWeaver {
 
 ### 9. AITable 服務 (AITable Service)
 
-**文件**: `src/omni-cosmic-universe/AITableService.ts` (假設存在)
+**文件**: `src/omni-cosmic-universe/AITableService.ts`
 
 **繼承評級**: ⭐⭐⭐⭐ (4/5)
 
 **功能描述**:
-- AITable API 封裝
-- 數據加密解密
-- 批量操作支持
+- AITable 領域服務與記錄操作
+- 透過 `AITableGateway` 介面注入遠端實作
+- 未配置 gateway 時保持停用，拒絕遠端讀寫
 
 **依賴項**:
 ```typescript
 {
-  "internal": [],
-  "external": [
-    "axios",
-    "crypto"
-  ],
-  "optional": [
-    "encryptionKey"
-  ]
+  "internal": ["AITableGateway"],
+  "external": [],
+  "optional": []
 }
 ```
 
@@ -545,13 +540,7 @@ interface KnowledgeWeaver {
 - ✅ 數據安全要求高
 - ❌ 不使用 AITable
 
-**環境變量**:
-```bash
-AI_TABLE_API_KEY=your_key
-AI_TABLE_ENCRYPTION_KEY=your_encryption_key
-```
-
-**測試覆蓋率**: 80%
+**安全界線**: 本模組不接收或保存 API key，也未實作實際 AITable API 呼叫或 compare-and-set。
 
 ---
 

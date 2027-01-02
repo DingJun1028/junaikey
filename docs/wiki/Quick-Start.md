@@ -153,11 +153,8 @@ VITE_SUPABASE_ANON_KEY=your_supabase_key
 # Straico AI
 VITE_STRAICO_API_KEY=your_straico_key
 
-# OpenAI
-VITE_OPENAI_API_KEY=your_openai_key
-
-# Google Gemini
-VITE_GEMINI_API_KEY=your_gemini_key
+# Optional server-side OpenAI integration (never use a VITE_ prefix)
+OPENAI_API_KEY=your_openai_key
 ```
 
 #### 3. Sync Platforms (Optional)

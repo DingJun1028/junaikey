@@ -42,6 +42,9 @@ async function basicTaskWorkflow() {
     priority: 'high',
     agentId: codeReviewAgentId
   });
+  if (!taskId) {
+    throw new Error('Failed to assign the code review task');
+  }
   console.log(`✓ 創建任務: ${taskId}\n`);
 
   // 4. 為任務創建分支

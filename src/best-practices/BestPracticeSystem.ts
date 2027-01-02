@@ -68,7 +68,7 @@ export class BestPracticeSystem {
   private config: BestPracticeConfig;
   private eventBus: EventBus;
   private logger: Logger;
-  private openai: OpenAIIntegration;
+  private openai?: OpenAIIntegration;
   private modelManager: ModelManager;
   private bestPractices: Map<string, BestPractice> = new Map();
   private _isRunning: boolean = false;
@@ -76,7 +76,7 @@ export class BestPracticeSystem {
   constructor(config: BestPracticeConfig) {
     this.config = config;
     this.eventBus = new EventBus();
-    this.logger = new Logger('BestPracticeSystem');
+    this.logger = new Logger();
     
     if (config.aiEnabled) {
       this.openai = new OpenAIIntegration({
@@ -108,8 +108,6 @@ export class BestPracticeSystem {
       priority: 'high',
       language: ['typescript'],
       tags: ['naming', 'conventions', 'typescript'],
-      createdAt: new Date(),
-      updatedAt: new Date(),
       rules: [
         {
           id: 'ts-variables-camelcase',
@@ -154,8 +152,6 @@ export class BestPracticeSystem {
       priority: 'critical',
       language: ['typescript', 'javascript'],
       tags: ['architecture', 'design', 'separation'],
-      createdAt: new Date(),
-      updatedAt: new Date(),
       rules: [
         {
           id: 'arch-no-business-logic-in-ui',
@@ -212,8 +208,6 @@ class UserService {
       priority: 'critical',
       language: ['typescript', 'javascript'],
       tags: ['security', 'validation', 'input'],
-      createdAt: new Date(),
-      updatedAt: new Date(),
       rules: [
         {
           id: 'security-validate-user-input',
@@ -262,8 +256,6 @@ function sanitizeInput(input) {
       priority: 'medium',
       language: ['typescript', 'javascript'],
       tags: ['performance', 'memory', 'optimization'],
-      createdAt: new Date(),
-      updatedAt: new Date(),
       rules: [
         {
           id: 'performance-avoid-memory-leaks',
@@ -501,7 +493,12 @@ Provide your analysis in JSON format:
 }
 `;
 
-      const response = await this.openai.generateText(prompt, {
+      const openai = this.openai;
+      if (!openai) {
+        throw new Error('AI best practice check is enabled without an OpenAI integration');
+      }
+
+      const response = await openai.generateText(prompt, {
         messages: [
           { role: 'system', content: 'You are an expert code reviewer specializing in best practices.' },
           { role: 'user', content: prompt }
@@ -569,7 +566,7 @@ Provide your analysis in JSON format:
       violationsByCategory: {} as any,
       violationsByFile: {} as any,
       summary: '',
-      recommendations: []
+      recommendations: [] as string[]
     };
 
     // 按類別分組

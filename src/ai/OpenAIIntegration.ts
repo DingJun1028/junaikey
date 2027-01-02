@@ -1,4 +1,4 @@
-import OpenAI from "openai";
+import { readFile } from 'node:fs/promises';
 
 export interface OpenAIConfig {
   apiKey: string;
@@ -11,16 +11,17 @@ export interface ChatMessage {
   content?: string | null;
 }
 
-// 定義符合 OpenAI API 格式的工具介面
 export interface OpenAIFunctionTool {
   type: 'function';
   function: {
     name: string;
     description?: string;
-    parameters: any;
+    parameters: Record<string, unknown>;
     strict?: boolean;
   };
 }
+
+export type FunctionTool = OpenAIFunctionTool;
 
 export interface WebSearchTool {
   type: 'web_search';
@@ -50,195 +51,169 @@ export interface ChatOptions {
 
 export interface ChatResponse {
   content?: string | null;
-  tool_calls?: any[];
+  tool_calls?: unknown[];
   finish_reason?: string;
 }
 
-export class OpenAIIntegration {
-  private client: OpenAI;
-  private config: OpenAIConfig;
+interface CompletionResponse {
+  choices?: Array<{
+    message?: {
+      content?: string | null;
+      tool_calls?: unknown[];
+    };
+    finish_reason?: string | null;
+  }>;
+}
 
-  constructor(config: OpenAIConfig) {
-    this.config = config;
-    this.client = new OpenAI({
-      apiKey: config.apiKey,
-      baseURL: config.baseURL,
-    });
+interface StreamChunk {
+  choices?: Array<{
+    delta?: {
+      content?: string | null;
+      tool_calls?: unknown[];
+    };
+    finish_reason?: string | null;
+  }>;
+}
+
+export class OpenAIIntegration {
+  private readonly baseURL: string;
+
+  constructor(private readonly config: OpenAIConfig) {
+    this.baseURL = (config.baseURL || 'https://api.openai.com/v1').replace(/\/+$/, '');
   }
 
-  /**
-   * 生成文本回應
-   */
   public async generateText(
-    input: string, 
+    input: string,
     options: Partial<ChatOptions> = {}
   ): Promise<ChatResponse> {
-    const messages: ChatMessage[] = options.messages || [];
-    messages.push({ role: 'user', content: input });
-
-    try {
-      const response = await this.client.chat.completions.create({
-        model: options.model || this.config.model || 'gpt-4',
-        messages: messages.map(msg => ({
-          role: msg.role,
-          content: msg.content || undefined
-        })) as any,
-        tools: options.tools?.map(tool => this.convertToolToOpenAIFormat(tool)),
-        stream: options.stream,
-      });
-
-      if (options.stream) {
-        return this.handleStreamResponse(response as any);
-      }
-
-      const responseTyped = response as any;
-      return {
-        content: responseTyped.choices[0]?.message?.content || undefined,
-        tool_calls: responseTyped.choices[0]?.message?.tool_calls,
-        finish_reason: responseTyped.choices[0]?.finish_reason,
-      };
-    } catch (error) {
-      console.error('OpenAI API Error:', error);
-      throw error;
-    }
+    const messages: ChatMessage[] = [...(options.messages || []), { role: 'user', content: input }];
+    return this.createCompletion({
+      model: options.model || this.config.model || 'gpt-4',
+      messages: messages.map(({ role, content }) => ({ role, content: content ?? undefined })),
+      ...(options.tools && { tools: options.tools.map(tool => this.convertToolToOpenAIFormat(tool)) }),
+      ...(options.stream !== undefined && { stream: options.stream })
+    }, options.stream === true);
   }
 
-  /**
-   * 分析圖像
-   */
   public async analyzeImage(
     imageUrl: string,
     question: string,
-    model: string = 'gpt-4'
+    model = 'gpt-4'
   ): Promise<ChatResponse> {
-    try {
-      const response = await this.client.chat.completions.create({
-        model: model,
-        messages: [
-          {
-            role: 'user',
-            content: [
-              { type: 'text', text: question },
-              { 
-                type: 'image_url', 
-                image_url: { 
-                  url: imageUrl,
-                  detail: 'auto'
-                } 
-              },
-            ],
-          },
-        ],
-      });
-
-      const responseTyped = response as any;
-      return {
-        content: responseTyped.choices[0]?.message?.content || undefined,
-        finish_reason: responseTyped.choices[0]?.finish_reason,
-      };
-    } catch (error) {
-      console.error('Image Analysis Error:', error);
-      throw error;
-    }
+    return this.createCompletion({
+      model,
+      messages: [{
+        role: 'user',
+        content: [
+          { type: 'text', text: question },
+          { type: 'image_url', image_url: { url: imageUrl, detail: 'auto' } }
+        ]
+      }]
+    });
   }
 
-  /**
-   * 分析文件
-   */
   public async analyzeFile(
     fileUrl: string,
     question: string,
-    model: string = 'gpt-4'
+    model = 'gpt-4'
   ): Promise<ChatResponse> {
-    try {
-      const response = await this.client.chat.completions.create({
-        model: model,
-        messages: [
-          {
-            role: 'user',
-            content: [
-              { type: 'text', text: question },
-              { 
-                type: 'text', 
-                text: `文件連結: ${fileUrl}`,
-              },
-            ],
-          },
-        ],
-      });
-
-      const responseTyped = response as any;
-      return {
-        content: responseTyped.choices[0]?.message?.content || undefined,
-        finish_reason: responseTyped.choices[0]?.finish_reason,
-      };
-    } catch (error) {
-      console.error('File Analysis Error:', error);
-      throw error;
-    }
+    return this.createCompletion({
+      model,
+      messages: [{
+        role: 'user',
+        content: [
+          { type: 'text', text: question },
+          { type: 'text', text: `文件連結: ${fileUrl}` }
+        ]
+      }]
+    });
   }
 
-  /**
-   * 上傳文件
-   */
-  public async uploadFile(
-    filePath: string,
-    purpose: string = 'assistants'
-  ): Promise<any> {
-    try {
-      // 動態引入 fs 模組
-      const fs = await import('fs');
-      const fileStream = fs.createReadStream(filePath);
-      
-      const file = await this.client.files.create({
-        file: fileStream,
-        purpose: purpose as any,
-      });
-      return file;
-    } catch (error) {
-      console.error('File Upload Error:', error);
-      throw error;
-    }
+  public async uploadFile(filePath: string, purpose = 'assistants'): Promise<unknown> {
+    const fileContents = await readFile(filePath);
+    const form = new FormData();
+    const filename = filePath.split(/[\\/]/).pop() || 'upload';
+    form.append('file', new Blob([Uint8Array.from(fileContents)]), filename);
+    form.append('purpose', purpose);
+
+    const response = await this.request('/files', { method: 'POST', body: form });
+    return response.json();
   }
 
-  /**
-   * 使用工具調用
-   */
   public async useTools(
     input: string,
     tools: Tool[],
     model?: string
   ): Promise<ChatResponse> {
-    try {
-      const chatCompletionTools = tools.map(tool => this.convertToolToOpenAIFormat(tool));
-
-      const response = await this.client.chat.completions.create({
-        model: model || this.config.model || 'gpt-4',
-        messages: [{ role: 'user', content: input }] as any,
-        tools: chatCompletionTools,
-      });
-
-      const responseTyped = response as any;
-      return {
-        content: responseTyped.choices[0]?.message?.content || undefined,
-        tool_calls: responseTyped.choices[0]?.message?.tool_calls,
-        finish_reason: responseTyped.choices[0]?.finish_reason,
-      };
-    } catch (error) {
-      console.error('Tool Usage Error:', error);
-      throw error;
-    }
+    return this.createCompletion({
+      model: model || this.config.model || 'gpt-4',
+      messages: [{ role: 'user', content: input }],
+      tools: tools.map(tool => this.convertToolToOpenAIFormat(tool))
+    });
   }
 
-  /**
-   * 將工具轉換為 OpenAI 格式
-   */
+  public async getModels(): Promise<unknown> {
+    const response = await this.request('/models');
+    return response.json();
+  }
+
+  public async getModelInfo(modelId: string): Promise<unknown> {
+    const response = await this.request(`/models/${encodeURIComponent(modelId)}`);
+    return response.json();
+  }
+
+  private async createCompletion(
+    payload: Record<string, unknown>,
+    stream = false
+  ): Promise<ChatResponse> {
+    const response = await this.request('/chat/completions', {
+      method: 'POST',
+      body: JSON.stringify({ ...payload, ...(stream && { stream: true }) })
+    });
+
+    if (stream) {
+      return this.handleStreamResponse(response);
+    }
+
+    const data = await response.json() as CompletionResponse;
+    const choice = data.choices?.[0];
+    return {
+      content: choice?.message?.content ?? undefined,
+      tool_calls: choice?.message?.tool_calls,
+      finish_reason: choice?.finish_reason ?? undefined
+    };
+  }
+
+  private async request(path: string, init: RequestInit = {}): Promise<Response> {
+    if (!this.config.apiKey) {
+      throw new Error('An API key is required to call the OpenAI API.');
+    }
+
+    const isFormData = typeof FormData !== 'undefined' && init.body instanceof FormData;
+    const headers = new Headers(init.headers);
+    headers.set('Authorization', `Bearer ${this.config.apiKey}`);
+    if (!isFormData && init.body) {
+      headers.set('Content-Type', 'application/json');
+    }
+
+    const response = await fetch(`${this.baseURL}${path}`, {
+      ...init,
+      headers
+    });
+
+    if (!response.ok) {
+      const responseBody = await response.text();
+      throw new Error(`OpenAI API request failed (${response.status}): ${responseBody}`);
+    }
+
+    return response;
+  }
+
   private convertToolToOpenAIFormat(tool: Tool): OpenAIFunctionTool {
     if (tool.type === 'function') {
       return tool;
     }
-    
-    // 將其他類型的工具轉換為 function 格式
+
     return {
       type: 'function',
       function: {
@@ -247,14 +222,8 @@ export class OpenAIIntegration {
         parameters: {
           type: 'object',
           properties: {
-            action: {
-              type: 'string',
-              enum: [tool.type]
-            },
-            input: {
-              type: 'object',
-              description: 'Input for the tool'
-            }
+            action: { type: 'string', enum: [tool.type] },
+            input: { type: 'object', description: 'Input for the tool' }
           },
           required: ['action']
         }
@@ -262,67 +231,48 @@ export class OpenAIIntegration {
     };
   }
 
-  /**
-   * 流式響應處理
-   */
-  private async handleStreamResponse(
-    response: any
-  ): Promise<ChatResponse> {
-    let content = '';
-    const tool_calls: any[] = [];
+  private async handleStreamResponse(response: Response): Promise<ChatResponse> {
+    if (!response.body) {
+      throw new Error('OpenAI API returned an empty streaming response.');
+    }
 
-    // 檢查是否為流式響應
-    if (response[Symbol.iterator]) {
-      // 流式響應
-      for await (const chunk of response) {
-        if (chunk.choices?.[0]?.delta?.content) {
-          content += chunk.choices[0].delta.content;
-        }
-        if (chunk.choices?.[0]?.delta?.tool_calls) {
-          tool_calls.push(...chunk.choices[0].delta.tool_calls);
-        }
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let content = '';
+    let finishReason: string | undefined;
+    const toolCalls: unknown[] = [];
+
+    const consumeLine = (line: string): void => {
+      if (!line.startsWith('data:')) return;
+      const data = line.slice(5).trim();
+      if (!data || data === '[DONE]') return;
+
+      const chunk = JSON.parse(data) as StreamChunk;
+      const delta = chunk.choices?.[0]?.delta;
+      if (typeof delta?.content === 'string') content += delta.content;
+      if (delta?.tool_calls) toolCalls.push(...delta.tool_calls);
+      finishReason = chunk.choices?.[0]?.finish_reason ?? finishReason;
+    };
+
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        buffer += decoder.decode(value, { stream: !done });
+        const lines = buffer.split(/\r?\n/);
+        buffer = lines.pop() || '';
+        lines.forEach(consumeLine);
+        if (done) break;
       }
-    } else {
-      // 非流式響應
-      const responseTyped = response as any;
-      if (responseTyped.choices?.[0]?.message?.content) {
-        content = responseTyped.choices[0].message.content;
-      }
-      if (responseTyped.choices?.[0]?.message?.tool_calls) {
-        tool_calls.push(...responseTyped.choices[0].message.tool_calls);
-      }
+      if (buffer) consumeLine(buffer);
+    } finally {
+      reader.releaseLock();
     }
 
     return {
       content: content || undefined,
-      tool_calls,
-      finish_reason: undefined, // 流式響應的 finish_reason 通常在最後一個 chunk 中
+      tool_calls: toolCalls,
+      finish_reason: finishReason
     };
-  }
-
-  /**
-   * 獲取模型列表
-   */
-  public async getModels(): Promise<any> {
-    try {
-      const models = await this.client.models.list();
-      return models;
-    } catch (error) {
-      console.error('Get Models Error:', error);
-      throw error;
-    }
-  }
-
-  /**
-   * 獲取模型信息
-   */
-  public async getModelInfo(modelId: string): Promise<any> {
-    try {
-      const model = await this.client.models.retrieve(modelId);
-      return model;
-    } catch (error) {
-      console.error('Get Model Info Error:', error);
-      throw error;
-    }
   }
 }

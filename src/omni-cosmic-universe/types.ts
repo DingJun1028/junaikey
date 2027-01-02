@@ -19,7 +19,6 @@ export interface LifecycleNode {
   y: number;
   color?: ElementColor;
 }
-
 // D3 连接线类型
 export interface LifecycleLink {
   source: { x: number; y: number };
@@ -99,13 +98,4 @@ export interface AITableRecord {
   source: 'junai' | 'user' | 'system' | 'external';
   confidence: number;
   metadata?: Record<string, any>;
-}
-
-export interface AITableConfig {
-  baseId: string;
-  tableName: string;
-  apiKey: string;
-  viewId?: string;
-  syncEnabled: boolean;
-  bidirectional: boolean;
 }

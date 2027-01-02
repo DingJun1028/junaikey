@@ -56,9 +56,7 @@ export class JulesAPIIntegration {
 
   constructor(apiKey: string) {
     this.apiKey = apiKey;
-    this.aiTableService = new AITableService({
-      encryptionKey: process.env.AI_TABLE_ENCRYPTION_KEY
-    });
+    this.aiTableService = new AITableService();
     this.elementSpiritSystem = new ElementSpiritSystem();
     this.avatarSynergyEngine = new AvatarSynergyEngine();
     this.professionEvolutionTracker = new ProfessionEvolutionTracker();
@@ -71,6 +69,11 @@ export class JulesAPIIntegration {
    */
   private async initializeIntegration(): Promise<void> {
     try {
+      if (!this.aiTableService.isConfigured()) {
+        logger.warn('JulesAPIIntegration audit records disabled: AITable gateway is not configured');
+        return;
+      }
+
       await this.aiTableService.start();
       
       // 記錄初始化到創元實錄

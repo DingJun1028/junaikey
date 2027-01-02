@@ -11,11 +11,12 @@ import {
     PlayerData, 
     NarrativeDialogue,
     GameState,
-    EffectTrigger,
     NarrativeType,
     NarrativeStyle,
-    VoiceType
+    VoiceType,
+    NarrativeTrigger
 } from './models';
+import { create } from 'zustand';
 
 // 模擬 UUID 生成
 const uuidv4 = () => Math.random().toString(36).substr(2, 9);
@@ -60,7 +61,7 @@ export interface OracleForgeAgent {
     learningRate: number;
     
     // 核心處理方法
-    processRawNote(rawNote: string): Promise<{ summary: string; subTasks: SubTask[]; tags: string[]; category: string; priority: string }>;
+    processRawNote(rawNote: string): Promise<{ summary: string; subTasks: SubTask[]; tags: string[]; category: string; priority: OracleForgeRecord['priority'] }>;
     generateContent(prompt: string, context: string): Promise<string>;
     analyzeCardData(cardData: CardData): Promise<CardInsight>;
     analyzeGameState(gameState: GameState): Promise<GameInsight>;
@@ -111,7 +112,7 @@ export interface OracleForgeStore {
     assignAgent: (agent: OracleForgeAgent) => void;
     
     // AI 處理方法
-    processRawNoteAI: (rawNote: string) => Promise<{ summary: string; subTasks: SubTask[]; tags: string[]; category: string; priority: string }>;
+    processRawNoteAI: (rawNote: string) => Promise<{ summary: string; subTasks: SubTask[]; tags: string[]; category: string; priority: OracleForgeRecord['priority'] }>;
     analyzeCardDataAI: (cardData: CardData) => Promise<CardInsight>;
     generateNarrativeAI: (context: string, trigger: NarrativeTrigger) => Promise<NarrativeDialogue>;
     
@@ -272,7 +273,7 @@ export interface WorkflowAction {
 
 // 知命熔爐實現
 export const useOracleForgeStore = create<OracleForgeStore>((set, get) => ({
-    records: new Map(),
+    records: new Map<string, OracleForgeRecord>(),
     activeAgent: null,
     processingQueue: [],
     isProcessing: false,
@@ -368,7 +369,7 @@ export const useOracleForgeStore = create<OracleForgeStore>((set, get) => ({
         return await agent.analyzeCardData(cardData);
     },
     
-    generateNarrativeAI: async (context: string, trigger: EffectTrigger) => {
+    generateNarrativeAI: async (context: string, trigger: NarrativeTrigger) => {
         const agent = get().activeAgent || OracleForgeFactory.createDefaultAgent();
         return await agent.generateNarrativeContext(context);
     },

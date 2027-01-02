@@ -26,7 +26,6 @@ JunAiKey adopts modern frontend-backend separation architecture, combined with m
 **Backend & Data**:
 - Supabase - Backend-as-a-Service (PostgreSQL + Realtime)
 - Boost.Space - Integration platform (2000+ services)
-- Google Gemini API - AI capabilities
 - OpenAI API - Diverse AI functionalities
 
 **Development & Deployment**:

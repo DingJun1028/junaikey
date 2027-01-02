@@ -4,6 +4,13 @@
  * 適用於現代Web技術棧的統一類型定義
  */
 
+import type {
+    PartnerCapabilities,
+    PartnerEvolution,
+    PartnerPersonality,
+    PartnerRelationship
+} from '../types/partner';
+
 // 核心枚舉定義
 export enum Faction {
     Neutral = "Neutral",
@@ -286,6 +293,8 @@ export interface PlayerData {
     achievements: Achievement[];
     quests: Quest[];
 }
+
+export type PlayerController = PlayerData;
 
 export interface PlayerSettings {
     masterVolume: number;

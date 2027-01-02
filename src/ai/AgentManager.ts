@@ -4,7 +4,7 @@ import { ModelManager } from './ModelManager';
 import { EventBus } from '../core/EventBus';
 import { logger } from '../utils/logger';
 import { AgentCoordinator, Task } from './AgentCoordinator';
-import { BranchManager, MergeRequest } from './BranchManager';
+import { BranchManager, MergeRequest, MergeResult } from './BranchManager';
 
 export interface Agent {
   id: string;

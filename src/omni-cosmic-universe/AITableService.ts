@@ -1,21 +1,38 @@
-import { AITableIntegration } from './AITableIntegration';
 import { logger } from '../utils/logger';
 
+export interface AITableGateway {
+  initialize(): Promise<void>;
+  getSpaceId(): Promise<string>;
+  getDatasheetId(): Promise<string>;
+  createRecord(record: Record<string, unknown>): Promise<{ recordId: string }>;
+  updateRecord(recordId: string, data: Record<string, unknown>): Promise<unknown>;
+  deleteRecord(recordId: string): Promise<unknown>;
+  getRecord(recordId: string): Promise<any>;
+  getAllRecords(): Promise<any[]>;
+  findRecordByFilter(field: string, operator: string, value: unknown): Promise<any[]>;
+}
+
 /**
- * AITable 服務層 - 實現《萬能開發光耀聖典》中的創元實錄功能
- * 提供完整的 AITable API 操作封裝，支持多種字段類型操作
+ * AITable 服務層。遠端 I/O 必須由伺服器端 gateway 提供。
  */
 export class AITableService {
-  private integration: AITableIntegration;
+  private readonly gateway?: AITableGateway;
   private logger: typeof logger;
   private isRunning: boolean = false;
   private spaceId: string = '';
   private datasheetId: string = '';
   private genesisChronicleId: string = '';
 
-  constructor(integration: AITableIntegration) {
-    this.integration = integration;
+  constructor(gateway?: AITableGateway) {
+    this.gateway = gateway;
     this.logger = logger;
+  }
+
+  private requireGateway(): AITableGateway {
+    if (!this.gateway) {
+      throw new Error('AITable backend gateway is not configured');
+    }
+    return this.gateway;
   }
 
   /**
@@ -23,14 +40,18 @@ export class AITableService {
    */
   public async start(): Promise<void> {
     this.logger.info('Starting AITable Service...');
-    
+    if (!this.gateway) {
+      this.isRunning = false;
+      this.logger.warn('AITable backend gateway is not configured; service remains disabled');
+      return;
+    }
+
     try {
-      // 初始化 AITable 整合
-      await this.integration.initialize();
+      await this.gateway.initialize();
       
       // 獲取空間和表格信息
-      this.spaceId = await this.integration.getSpaceId();
-      this.datasheetId = await this.integration.getDatasheetId();
+      this.spaceId = await this.gateway.getSpaceId();
+      this.datasheetId = await this.gateway.getDatasheetId();
       
       // 檢查創元實錄是否存在，不存在則創建
       await this.ensureGenesisChronicle();
@@ -61,12 +82,17 @@ export class AITableService {
     return this.isRunning;
   }
 
+  public isConfigured(): boolean {
+    return this.gateway !== undefined;
+  }
+
   /**
    * 獲取服務統計信息
    */
   public getAITableServiceStats(): any {
     return {
       isRunning: this.isRunning,
+      isConfigured: this.isConfigured(),
       spaceId: this.spaceId,
       datasheetId: this.datasheetId,
       genesisChronicleId: this.genesisChronicleId,
@@ -111,7 +137,7 @@ export class AITableService {
       activeSystems: 'OmniCosmicUniverse'
     };
 
-    const response = await this.integration.createRecord(record);
+    const response = await this.requireGateway().createRecord(record);
     return response.recordId;
   }
 
@@ -128,7 +154,7 @@ export class AITableService {
         graceLevel: this.getCurrentGraceLevel()
       };
 
-      const response = await this.integration.createRecord(record);
+      const response = await this.requireGateway().createRecord(record);
       
       // 記錄到創元實錄
       await this.recordToGenesisChronicle({
@@ -150,7 +176,7 @@ export class AITableService {
    */
   public async updateRecord(recordId: string, data: any): Promise<any> {
     try {
-      const response = await this.integration.updateRecord(recordId, data);
+      const response = await this.requireGateway().updateRecord(recordId, data);
       
       // 記錄到創元實錄
       await this.recordToGenesisChronicle({
@@ -172,7 +198,7 @@ export class AITableService {
    */
   public async deleteRecord(recordId: string): Promise<any> {
     try {
-      const response = await this.integration.deleteRecord(recordId);
+      const response = await this.requireGateway().deleteRecord(recordId);
       
       // 記錄到創元實錄
       await this.recordToGenesisChronicle({
@@ -193,7 +219,7 @@ export class AITableService {
    */
   public async getRecord(recordId: string): Promise<any> {
     try {
-      return await this.integration.getRecord(recordId);
+      return await this.requireGateway().getRecord(recordId);
     } catch (error) {
       this.logger.error('Failed to get record', { recordId, error });
       throw error;
@@ -205,7 +231,7 @@ export class AITableService {
    */
   public async getAllRecords(): Promise<any[]> {
     try {
-      return await this.integration.getAllRecords();
+      return await this.requireGateway().getAllRecords();
     } catch (error) {
       this.logger.error('Failed to get all records', error);
       throw error;
@@ -217,7 +243,7 @@ export class AITableService {
    */
   public async findRecordByFilter(field: string, operator: string, value: any): Promise<any[]> {
     try {
-      return await this.integration.findRecordByFilter(field, operator, value);
+      return await this.requireGateway().findRecordByFilter(field, operator, value);
     } catch (error) {
       this.logger.error('Failed to find records by filter', { field, operator, value, error });
       throw error;
@@ -243,7 +269,7 @@ export class AITableService {
         sacredTomeVersion: 'v4.5'
       };
 
-      await this.integration.createRecord(chronicleRecord);
+      await this.requireGateway().createRecord(chronicleRecord);
       this.logger.info('Recorded to GenesisChronicle', { action: record.type });
     } catch (error) {
       this.logger.error('Failed to record to GenesisChronicle', error);
@@ -300,7 +326,7 @@ export class AITableService {
    */
   public async getOmniCards(filters?: any): Promise<any[]> {
     try {
-      const cards = await this.integration.findRecordByFilter('type', 'equals', 'OmniCard');
+      const cards = await this.requireGateway().findRecordByFilter('type', 'equals', 'OmniCard');
       
       if (filters) {
         // 應用過濾器
@@ -384,7 +410,7 @@ export class AITableService {
    */
   public async getElementSpirits(): Promise<any[]> {
     try {
-      return await this.integration.findRecordByFilter('type', 'equals', 'ElementSpirit');
+      return await this.requireGateway().findRecordByFilter('type', 'equals', 'ElementSpirit');
     } catch (error) {
       this.logger.error('Failed to get ElementSpirits', error);
       throw error;
@@ -427,7 +453,7 @@ export class AITableService {
    */
   public async getSacredCommands(): Promise<any[]> {
     try {
-      return await this.integration.findRecordByFilter('type', 'equals', 'SacredCommand');
+      return await this.requireGateway().findRecordByFilter('type', 'equals', 'SacredCommand');
     } catch (error) {
       this.logger.error('Failed to get SacredCommands', error);
       throw error;
@@ -470,7 +496,7 @@ export class AITableService {
    */
   public async getCosmicEvolutionHistory(): Promise<any[]> {
     try {
-      return await this.integration.findRecordByFilter('type', 'equals', 'CosmicEvolution');
+      return await this.requireGateway().findRecordByFilter('type', 'equals', 'CosmicEvolution');
     } catch (error) {
       this.logger.error('Failed to get CosmicEvolution history', error);
       throw error;
@@ -514,7 +540,7 @@ export class AITableService {
    */
   public async getSystemStatsHistory(): Promise<any[]> {
     try {
-      return await this.integration.findRecordByFilter('type', 'equals', 'SystemStats');
+      return await this.requireGateway().findRecordByFilter('type', 'equals', 'SystemStats');
     } catch (error) {
       this.logger.error('Failed to get SystemStats history', error);
       throw error;
@@ -555,7 +581,7 @@ export class AITableService {
    */
   public async queryTable(queryData: any): Promise<any[]> {
     try {
-      const records = await this.integration.findRecordByFilter('type', 'equals', 'DataTable');
+      const records = await this.requireGateway().findRecordByFilter('type', 'equals', 'DataTable');
       
       // 應用查詢過濾器
       const filteredRecords = records.filter(record => {

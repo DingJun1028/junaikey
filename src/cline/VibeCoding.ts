@@ -439,6 +439,25 @@ export class VibeCoding {
     return Array.from(this.sessions.values());
   }
 
+  public getVibeCodingStats(): {
+    isRunning: boolean;
+    totalSessions: number;
+    activeSessions: number;
+    interactions: number;
+    suggestions: number;
+    improvements: number;
+  } {
+    const sessions = this.getAllSessions();
+    return {
+      isRunning: this.isRunning,
+      totalSessions: sessions.length,
+      activeSessions: sessions.filter(session => !session.endTime).length,
+      interactions: sessions.reduce((total, session) => total + session.interactions.length, 0),
+      suggestions: sessions.reduce((total, session) => total + session.suggestions.length, 0),
+      improvements: sessions.reduce((total, session) => total + session.improvements.length, 0),
+    };
+  }
+
   public cleanupOldSessions(maxAge: number = 24 * 60 * 60 * 1000): void {
     const now = Date.now();
     const expiredSessions: string[] = [];

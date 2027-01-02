@@ -3,7 +3,7 @@
  * 測試日誌記錄、級別控制、格式化等功能
  */
 
-import { logger, LogLevel } from './logger';
+import { logger, Logger, LogLevel, type LoggerConfig } from './logger';
 // test setup 在 jest 全域執行環境中執行，若需要 testHelpers 可在此引入
 
 describe('JunAiKey Logger', () => {
@@ -38,7 +38,7 @@ describe('JunAiKey Logger', () => {
     });
 
     test('should create logger with custom configuration', () => {
-      const customLogger = logger.constructor({
+      const customLogger = new Logger({
         level: LogLevel.ERROR,
         enableConsole: false,
         enableFile: false
@@ -282,7 +282,7 @@ describe('Logger Shortcut Methods', () => {
     expect(debugSpy).toHaveBeenCalledWith('TestCategory', 'Debug message', undefined);
     expect(infoSpy).toHaveBeenCalledWith('TestCategory', 'Info message', undefined);
     expect(warnSpy).toHaveBeenCalledWith('TestCategory', 'Warning message', undefined);
-    expect(errorSpy).toHaveBeenCalledWith('TestCategory', 'Error message', undefined);
-    expect(fatalSpy).toHaveBeenCalledWith('TestCategory', 'Fatal message', undefined);
+    expect(errorSpy).toHaveBeenCalledWith('TestCategory', 'Error message', undefined, undefined);
+    expect(fatalSpy).toHaveBeenCalledWith('TestCategory', 'Fatal message', undefined, undefined);
   });
 });

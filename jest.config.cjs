@@ -9,7 +9,7 @@ module.exports = {
     '**/?(*.)+(spec|test).cjs'
   ],
   transform: {
-    '^.+\\.ts$': 'ts-jest',
+    '^.+\\.tsx?$': 'ts-jest',
   },
   collectCoverageFrom: [
     'src/**/*.ts',

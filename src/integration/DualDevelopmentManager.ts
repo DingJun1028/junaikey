@@ -87,7 +87,7 @@ export class DualDevelopmentManager {
   constructor(config: DualDevelopmentConfig) {
     this.config = config;
     this.eventBus = new EventBus();
-    this.logger = new Logger('DualDevelopmentManager');
+    this.logger = new Logger();
     
     // 初始化各個子系統
     this.openai = new OpenAIIntegration({
@@ -544,13 +544,13 @@ function calculateUserScore(user: User): number {
       humanProgress: {
         activeBranches: humanBranches.filter(b => b.status === 'active').length,
         openPRs: humanPRs.filter(p => p.status === 'open').length,
-        commits: humanBranches.reduce((sum, b) => sum + b.commits || 0, 0),
+        commits: humanPRs.reduce((sum, pr) => sum + pr.commits, 0),
         lastActivity: new Date()
       },
       aiProgress: {
         activeBranches: aiBranches.filter(b => b.status === 'active').length,
         openPRs: aiPRs.filter(p => p.status === 'open').length,
-        commits: aiBranches.reduce((sum, b) => sum + b.commits || 0, 0),
+        commits: aiPRs.reduce((sum, pr) => sum + pr.commits, 0),
         lastActivity: new Date(),
         successRate: 0.85 // 模擬成功率
       },

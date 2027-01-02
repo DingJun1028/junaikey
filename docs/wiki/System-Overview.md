@@ -72,7 +72,6 @@ The interface provides a constant, minimalist, and instantly recognizable "ancho
 
 - **Supabase** - Backend-as-a-Service (PostgreSQL + Realtime capabilities)
 - **Boost.Space** - Integration platform connecting 2000+ services
-- **Google Gemini API** - AI-powered capabilities
 - **OpenAI API** - Diverse AI functionalities
 - **Straico AI** - Knowledge base enhancement
 

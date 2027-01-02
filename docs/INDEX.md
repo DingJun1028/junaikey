@@ -61,7 +61,7 @@ Ready to contribute code or extend functionality?
 #### Feature Guides
 - [🔄 Six-Way Sync System](../README.md#six-way-sync)
 - [🧠 Knowledge Management](../KNOWLEDGE_EVOLUTION_MANIFEST.md)
-- [🤖 AI Agent Usage](../GEMINI_GENKIT_INTEGRATION_MANIFEST.md)
+- [🤖 AI Agent Usage](../JUNAIKEY_API_LIBRARY.md)
 - [📱 Mobile Usage](../README.md#-mobile-usage)
 
 ### Development Documentation
@@ -97,7 +97,6 @@ Ready to contribute code or extend functionality?
 #### AI Service Integration
 - [🤖 Straico AI](#straico-integration) *(planned)*
 - [🧠 OpenAI](#openai-integration) *(planned)*
-- [✨ Google Gemini](../GEMINI_GENKIT_INTEGRATION_MANIFEST.md)
 
 ### Repository Inheritance System
 

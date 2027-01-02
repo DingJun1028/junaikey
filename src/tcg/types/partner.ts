@@ -304,7 +304,7 @@ export interface AnalyticalCapabilities {
   outlierDetection: number;         // 異常檢測
   optimization: number;             // 優化
   simulation: number;               // 模擬
-  modeling: number;                建模
+  modeling: number;                // 建模
   prediction: number;               // 預測
   forecasting: number;              // 預測
   benchmarking: number;             // 基準測試
@@ -526,11 +526,3 @@ export interface PartnerConsciousness {
   level: number;                    // 層次
   expansion: number;                // 擴展度
 }
-
-// Re-export all types
-export type { PartnerFrequency, AttunementData, MemoryAnchor, SensoryMemory, LifeWeight, FutureHorizon };
-export type { EternalPartnerAI, PartnerPersonality, PersonalityTrait, PartnerCapabilities };
-export type { TacticalCapabilities, StrategicCapabilities, EmotionalCapabilities, CognitiveCapabilities };
-export type { CreativeCapabilities, AnalyticalCapabilities, IntuitiveCapabilities, LearningCapabilities };
-export type { AdaptiveCapabilities, PredictiveCapabilities, PartnerRelationship, PartnerEvolution };
-export type { PartnerMemory, MemoryEntry, PartnerWisdom, Insight, Principle, Strategy, Lesson, Pattern, PartnerConsciousness };

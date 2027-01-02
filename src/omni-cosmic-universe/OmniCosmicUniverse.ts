@@ -5,7 +5,6 @@ import { ModelManager } from '../ai/ModelManager';
 import { BestPracticeSystem } from '../best-practices/BestPracticeSystem';
 import { DualDevelopmentManager } from '../integration/DualDevelopmentManager';
 import { VibeCoding } from '../cline/VibeCoding';
-import { AITableIntegration } from './AITableIntegration';
 import { AITableService } from './AITableService';
 import { OmniAvatarSystem } from '../core/omniAvatarSystem';
 import { AvatarRole, AvatarElement } from '../types/omniAvatar';
@@ -22,7 +21,6 @@ export class OmniCosmicUniverse {
   private bestPracticeSystem: BestPracticeSystem;
   private dualDevelopmentManager: DualDevelopmentManager;
   private vibeCoding: VibeCoding;
-  private aiTableIntegration: AITableIntegration;
   private aiTableService: AITableService;
   private omniAvatarSystem: OmniAvatarSystem;
   private isRunning: boolean = false;
@@ -32,7 +30,7 @@ export class OmniCosmicUniverse {
 
   constructor() {
     this.eventBus = new EventBus();
-    this.logger = new Logger('OmniCosmicUniverse');
+    this.logger = new Logger();
     
     // 初始化核心 AI 系統
     this.openai = new OpenAIIntegration({
@@ -82,14 +80,7 @@ export class OmniCosmicUniverse {
       enableDocumentation: true
     });
 
-    // 初始化 AITable 整合
-    this.aiTableIntegration = new AITableIntegration({
-      apiKey: process.env.AITABLE_API_KEY || '',
-      baseId: process.env.AITABLE_BASE_ID || '',
-      tableName: 'OmniCosmicUniverse'
-    });
-
-    this.aiTableService = new AITableService(this.aiTableIntegration);
+    this.aiTableService = new AITableService();
 
     // 初始化萬能代理千面化身系統
     this.omniAvatarSystem = new OmniAvatarSystem({
@@ -134,7 +125,7 @@ export class OmniCosmicUniverse {
         'BestPracticeSystem',
         'DualDevelopmentManager', 
         'VibeCoding',
-        'AITableService',
+        ...(this.aiTableService.isConfigured() ? ['AITableService'] : []),
         'OmniAvatarSystem'
       ]
     });
