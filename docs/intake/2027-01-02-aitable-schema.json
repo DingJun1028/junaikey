@@ -1,0 +1,488 @@
+{
+  "schema": "junaikey.aitable/v1",
+  "generatedAt": "2027-01-02",
+  "source": "JunAiKey-AITable資料庫設計-2027-01-02.pdf",
+  "space": {
+    "name": "JunAiKey 萬能元鑰",
+    "spaceId": null,
+    "status": "pending-space-id"
+  },
+  "conventions": {
+    "commonFields": [
+      {
+        "name": "id",
+        "type": "SingleText",
+        "desc": "uuid 文字"
+      },
+      {
+        "name": "title",
+        "type": "SingleText",
+        "required": true
+      },
+      {
+        "name": "status",
+        "type": "SingleSelect",
+        "options": [
+          "draft",
+          "active",
+          "archived"
+        ]
+      },
+      {
+        "name": "omnitag",
+        "type": "MultiSelect",
+        "desc": "領域:面向:值"
+      },
+      {
+        "name": "security",
+        "type": "SingleSelect",
+        "options": [
+          "public",
+          "internal",
+          "confidential",
+          "restricted"
+        ]
+      },
+      {
+        "name": "source",
+        "type": "SingleText"
+      },
+      {
+        "name": "evidence_url",
+        "type": "URL"
+      },
+      {
+        "name": "created_at",
+        "type": "Date"
+      },
+      {
+        "name": "updated_at",
+        "type": "Date"
+      },
+      {
+        "name": "owner",
+        "type": "SingleText"
+      },
+      {
+        "name": "approval_gate",
+        "type": "SingleSelect",
+        "options": [
+          "無",
+          "待核准",
+          "已核准",
+          "已拒絕"
+        ]
+      },
+      {
+        "name": "notes",
+        "type": "Text"
+      }
+    ],
+    "omnitag": {
+      "format": "領域:面向:值",
+      "domainsCount": 11,
+      "domainsWhitelist": null,
+      "domainsToConfirm": "PDF 僅載明 11 域，未列名單；待 DingJun 補齊",
+      "examples": [
+        "skill:junaikey",
+        "security:internal",
+        "priority:p1"
+      ]
+    },
+    "security": "分類，不承載值",
+    "candidateNoAutoCanon": true
+  },
+  "tables": [
+    {
+      "name": "Skills 技能",
+      "fields": [
+        {
+          "name": "name",
+          "type": "SingleText",
+          "required": true
+        },
+        {
+          "name": "version",
+          "type": "SingleText"
+        },
+        {
+          "name": "path",
+          "type": "SingleText"
+        },
+        {
+          "name": "canon_status",
+          "type": "SingleSelect",
+          "options": [
+            "canon",
+            "candidate",
+            "superseded"
+          ]
+        },
+        {
+          "name": "proficiency",
+          "type": "Number"
+        },
+        {
+          "name": "success_rate",
+          "type": "Number"
+        },
+        {
+          "name": "last_used",
+          "type": "Date"
+        },
+        {
+          "name": "combo",
+          "type": "Text"
+        }
+      ]
+    },
+    {
+      "name": "Knowledge 知識",
+      "fields": [
+        {
+          "name": "topic",
+          "type": "SingleText",
+          "required": true
+        },
+        {
+          "name": "summary",
+          "type": "Text"
+        },
+        {
+          "name": "canon_ref",
+          "type": "SingleText"
+        },
+        {
+          "name": "verified_at",
+          "type": "Date"
+        },
+        {
+          "name": "confidence",
+          "type": "Number"
+        }
+      ]
+    },
+    {
+      "name": "Memory 記憶",
+      "fields": [
+        {
+          "name": "claim",
+          "type": "Text",
+          "required": true
+        },
+        {
+          "name": "kind",
+          "type": "SingleSelect",
+          "options": [
+            "preference",
+            "fact",
+            "decision",
+            "pattern"
+          ]
+        },
+        {
+          "name": "salience",
+          "type": "Number"
+        },
+        {
+          "name": "first_learned",
+          "type": "Date"
+        },
+        {
+          "name": "last_reinforced",
+          "type": "Date"
+        },
+        {
+          "name": "superseded_by",
+          "type": "SingleText"
+        },
+        {
+          "name": "pseudonymized",
+          "type": "Checkbox",
+          "desc": "個資假名化"
+        }
+      ]
+    },
+    {
+      "name": "VaultMeta 金鑰metadata",
+      "fields": [
+        {
+          "name": "name",
+          "type": "SingleText",
+          "required": true
+        },
+        {
+          "name": "provider",
+          "type": "SingleSelect",
+          "options": [
+            "openai",
+            "anthropic",
+            "gemini",
+            "github",
+            "cloudflare",
+            "supabase",
+            "aitable",
+            "other"
+          ]
+        },
+        {
+          "name": "updated_at",
+          "type": "Date"
+        },
+        {
+          "name": "fingerprint12",
+          "type": "SingleText",
+          "desc": "僅前 12 碼指紋"
+        },
+        {
+          "name": "rotation_due",
+          "type": "Date",
+          "desc": "90 日輪替"
+        },
+        {
+          "name": "status",
+          "type": "SingleSelect",
+          "options": [
+            "active",
+            "rotating",
+            "revoked"
+          ]
+        }
+      ],
+      "forbiddenFields": [
+        "value",
+        "secret",
+        "token",
+        "password",
+        "apiKey"
+      ]
+    },
+    {
+      "name": "Growth 成長",
+      "fields": [
+        {
+          "name": "skill",
+          "type": "SingleText",
+          "required": true
+        },
+        {
+          "name": "outcome",
+          "type": "SingleSelect",
+          "options": [
+            "success",
+            "partial",
+            "fail"
+          ]
+        },
+        {
+          "name": "combo",
+          "type": "Text"
+        },
+        {
+          "name": "note",
+          "type": "Text"
+        },
+        {
+          "name": "recorded_at",
+          "type": "Date"
+        }
+      ],
+      "appendOnly": true
+    },
+    {
+      "name": "Command 總司令台",
+      "fields": [
+        {
+          "name": "repo",
+          "type": "SingleText",
+          "required": true
+        },
+        {
+          "name": "main_sha",
+          "type": "SingleText"
+        },
+        {
+          "name": "open_pr",
+          "type": "Number"
+        },
+        {
+          "name": "checks",
+          "type": "Text",
+          "desc": "JSON 摘要"
+        },
+        {
+          "name": "pending_gate",
+          "type": "SingleSelect",
+          "options": [
+            "無",
+            "待核准",
+            "已核准",
+            "已拒絕"
+          ]
+        },
+        {
+          "name": "checked_at",
+          "type": "Date"
+        }
+      ]
+    },
+    {
+      "name": "Notes 萬能筆記",
+      "fields": [
+        {
+          "name": "title",
+          "type": "SingleText",
+          "required": true
+        },
+        {
+          "name": "path",
+          "type": "SingleText"
+        },
+        {
+          "name": "tags",
+          "type": "MultiSelect"
+        },
+        {
+          "name": "synced_at",
+          "type": "Date"
+        }
+      ],
+      "policy": "機密不入"
+    },
+    {
+      "name": "BestPractice 最佳實踐",
+      "fields": [
+        {
+          "name": "pattern",
+          "type": "SingleText",
+          "required": true
+        },
+        {
+          "name": "trigger",
+          "type": "Text"
+        },
+        {
+          "name": "steps",
+          "type": "Text"
+        },
+        {
+          "name": "evidence",
+          "type": "Text"
+        },
+        {
+          "name": "canon_status",
+          "type": "SingleSelect",
+          "options": [
+            "canon",
+            "candidate",
+            "superseded"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Gates 核准門",
+      "fields": [
+        {
+          "name": "action",
+          "type": "SingleText",
+          "required": true
+        },
+        {
+          "name": "scope",
+          "type": "Text"
+        },
+        {
+          "name": "risk",
+          "type": "SingleSelect",
+          "options": [
+            "low",
+            "medium",
+            "high"
+          ]
+        },
+        {
+          "name": "reversible",
+          "type": "Checkbox"
+        },
+        {
+          "name": "requested_at",
+          "type": "Date"
+        },
+        {
+          "name": "decision",
+          "type": "SingleSelect",
+          "options": [
+            "無",
+            "待核准",
+            "已核准",
+            "已拒絕"
+          ]
+        },
+        {
+          "name": "decided_at",
+          "type": "Date"
+        },
+        {
+          "name": "executor",
+          "type": "SingleText"
+        }
+      ]
+    }
+  ],
+  "zapierFlows": [
+    {
+      "name": "待核准通知",
+      "steps": [
+        "New Record(Gates)",
+        "通知 DingJun",
+        "不自動執行"
+      ]
+    },
+    {
+      "name": "熟練度更新",
+      "steps": [
+        "New Record(Growth)",
+        "Update Record(Skills.proficiency)",
+        "需核准後"
+      ]
+    },
+    {
+      "name": "排程巡檢",
+      "steps": [
+        "唯讀來源",
+        "更新 Command 表",
+        "Find Records 供查詢"
+      ]
+    }
+  ],
+  "buildSteps": [
+    {
+      "n": 1,
+      "step": "DingJun 提供/開啟 AITable Space（spaceId）",
+      "gate": "待核准"
+    },
+    {
+      "n": 2,
+      "step": "依 schema.json 建 9 表欄位（或匯入 CSV 模板）",
+      "gate": "待核准"
+    },
+    {
+      "n": 3,
+      "step": "種子資料：技能清冊/registry 匯入（去識別、無密鑰）",
+      "gate": "待核准"
+    },
+    {
+      "n": 4,
+      "step": "Zapier 三流程草稿 → 逐項核准啟用",
+      "gate": "待核准"
+    }
+  ],
+  "boundaries": [
+    "免費額度內",
+    "建表/寫入逐項核准",
+    "金鑰只 metadata 永不放值",
+    "個資假名化",
+    "candidate 不自動升 canon"
+  ]
+}
